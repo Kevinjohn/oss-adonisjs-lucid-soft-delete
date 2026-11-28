@@ -57,6 +57,7 @@ Run the repository scripts, not the bare tools:
 | `pnpm test:mysql`           | Runs the suite against MySQL 8.4                                          |
 | `pnpm test:consumer`        | Installs the packed package into a fresh example app and checks its setup |
 | `pnpm check:changed [base]` | Runs the checks selected for changed files since `base`                   |
+| `pnpm release`              | Runs the release gate and packs to `tmp/release/`; publishes nothing      |
 
 Use `pnpm test:pg` for the throwaway local PostgreSQL setup or set `DB_CLIENT=pg` and the
 `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` and `DB_DATABASE` variables to use your own server.

@@ -13,8 +13,9 @@ apply this format prospectively rather than rewriting history for style.
 4. Actions → release → Run workflow (on `main`).
 
 Nothing else is manual. The release is a GitHub prerelease with the tarball attached; its notes
-carry the install command and the SHA-256. `bash bin/release_check.sh` runs the same gate locally;
-it refuses a release when any reference step 2 lists names a version other than `package.json`.
+carry the install command and the SHA-256. `pnpm release` (`bin/release_check.sh`) runs the same
+gate locally; it refuses a release when any reference step 2 lists names a version other than
+`package.json`.
 
 The workflow refuses other branches and waits for the main `checks` run for the exact main
 commit. All three database jobs must succeed. If there is no run, start `checks` on `main`. If a run fails, resolve CI before dispatching the
