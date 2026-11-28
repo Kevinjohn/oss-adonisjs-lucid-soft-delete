@@ -48,6 +48,7 @@
     "precompile": "pnpm lint",
     "compile": "tsdown && tsc --emitDeclarationOnly --declaration",
     "build": "pnpm compile",
+    "release": "bash bin/release_check.sh",
     "docs:check": "node --import=@poppinss/ts-exec --enable-source-maps bin/docs_check.ts",
     "docs:api": "typedoc",
     "docs:dev": "pnpm docs:api && vitepress dev",
