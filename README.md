@@ -134,4 +134,4 @@ and [SECURITY.md](SECURITY.md) for vulnerability reports and the support window.
 
 See the [source-reviewed user story catalogue](user-stories/README.md) for capability coverage and code-backed action flows, including demo journeys in this repository's local test fixtures.
 
-For runnable applications, use the tested [Starter Examples apps](https://github.com/Kevinjohn/oss-adonisjs-starter-examples/tree/v0.17.0/apps).
+For runnable applications, use the tested [Starter Examples apps](https://github.com/Kevinjohn/oss-adonisjs-starter-examples/tree/v0.18.0/apps).
