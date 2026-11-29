@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- Add `restoreQuietly()` and `forceDeleteQuietly()` instance methods for symmetry with `deleteQuietly()`.
+
+### Fixed
+
+- Chunk `whereIn` writes in `executeWithReceipt()` (500 IDs per chunk) on SQLite and MySQL so large bulk receipts do not exceed SQL bind-parameter limits, and avoid a non-null assertion when resolving the primary key column name.
+
 ### Changed
 
 - Disable production migration rollbacks in the example application and starter database configurations.

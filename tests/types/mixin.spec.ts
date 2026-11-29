@@ -124,7 +124,11 @@ test.group('Mixin types', () => {
       restore() {
         return Promise.resolve(this)
       },
+      restoreQuietly() {
+        return Promise.resolve(this)
+      },
       forceDelete: () => Promise.resolve(),
+      forceDeleteQuietly: () => Promise.resolve(),
     }
     expectTypeOf(lifecycleOnly).toEqualTypeOf<SoftDeletesInstance>()
 

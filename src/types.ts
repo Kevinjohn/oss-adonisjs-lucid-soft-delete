@@ -68,6 +68,15 @@ export interface SoftDeletesInstance {
    */
   restore(): Promise<this>
   /**
+   * Clears the deletion timestamp of a persisted instance without running model hooks.
+   *
+   * @example
+   * ```ts
+   * await user.restoreQuietly()
+   * ```
+   */
+  restoreQuietly(): Promise<this>
+  /**
    * Physically deletes the instance.
    *
    * @example
@@ -76,6 +85,15 @@ export interface SoftDeletesInstance {
    * ```
    */
   forceDelete(): Promise<void>
+  /**
+   * Physically deletes the instance without running model hooks.
+   *
+   * @example
+   * ```ts
+   * await user.forceDeleteQuietly()
+   * ```
+   */
+  forceDeleteQuietly(): Promise<void>
 }
 
 /**
