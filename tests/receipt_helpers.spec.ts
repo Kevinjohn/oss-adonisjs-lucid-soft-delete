@@ -203,4 +203,66 @@ test.group('Receipt helpers', () => {
       'Bulk lifecycle write changed 0 rows but 2 were selected; roll back the transaction'
     )
   })
+
+  test('preselect receipts chunk whereIn writes and aggregate affected row counts', async ({
+    assert,
+  }) => {
+    const rows = Array.from({ length: 1201 }, (_, index) => ({ id: index + 1 }))
+    const chunks: unknown[][] = []
+    let clones = 0
+    const selector = {
+      knexQuery: { _method: 'update' },
+      pojo() {
+        return this
+      },
+      clearSelect() {
+        return this
+      },
+      select() {
+        return this
+      },
+      orderBy() {
+        return this
+      },
+      async exec() {
+        return rows
+      },
+    }
+    const query = {
+      model: {
+        primaryKey: 'id',
+        $getColumn: () => undefined,
+      },
+      client: { dialect: { name: 'better-sqlite3' } },
+      knexQuery: { _method: 'update', _single: { table: 'users' } },
+      clone() {
+        if (clones++ === 0) return selector
+        let chunkIds: unknown[] = []
+        return {
+          whereIn(reference: string, ids: unknown[]) {
+            assert.equal(reference, 'users.id')
+            chunkIds = ids
+            chunks.push(ids)
+          },
+          get chunkLength() {
+            return chunkIds.length
+          },
+        }
+      },
+    } as unknown as ModelQueryBuilderContract<LucidModel>
+
+    const result = await executeWithReceipt(query, async (target) => [
+      (target as unknown as { chunkLength: number }).chunkLength,
+    ])
+
+    assert.equal(clones, 4)
+    assert.deepEqual(
+      chunks.map((chunk) => chunk.length),
+      [500, 500, 201]
+    )
+    assert.equal(result.count, 1201)
+    assert.lengthOf(result.ids, 1201)
+    assert.equal(result.ids[0], 1)
+    assert.equal(result.ids[1200], 1201)
+  })
 })

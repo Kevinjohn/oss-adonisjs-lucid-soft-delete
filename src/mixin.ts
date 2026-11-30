@@ -64,6 +64,25 @@ async function resolveDeleteOperation(
   return 'soft'
 }
 
+/** Shared restore path for `restore()` and `restoreQuietly()`. */
+async function restoreModel<
+  T extends InstanceType<typeof BaseModel> & { deletedAt?: DateTime | null; trashed: boolean },
+>(model: T, skipHooks: boolean): Promise<T> {
+  if (!model.$isPersisted) throw new E_MODEL_NOT_PERSISTED()
+  if (model.$isDeleted) {
+    throw new E_MODEL_FORCE_DELETED()
+  }
+  if (!model.$isLocal && !('deletedAt' in model.$attributes)) {
+    throw new E_MODEL_UNKNOWN_DELETION_STATE()
+  }
+  if (!model.trashed) {
+    return model
+  }
+  await persistDeletedAt(model, { deletedAt: null, skipHooks })
+
+  return model
+}
+
 type ScopedModelQueryBuilder<
   Model extends LucidModel,
   Result = InstanceType<Model>,
@@ -199,19 +218,14 @@ export function withSoftDeletes<T extends NormalizeConstructor<typeof BaseModel>
      * Restore model
      */
     async restore(): Promise<this> {
-      if (!this.$isPersisted) throw new E_MODEL_NOT_PERSISTED()
-      if (this.$isDeleted) {
-        throw new E_MODEL_FORCE_DELETED()
-      }
-      if (!this.$isLocal && !('deletedAt' in this.$attributes)) {
-        throw new E_MODEL_UNKNOWN_DELETION_STATE()
-      }
-      if (!this.trashed) {
-        return this
-      }
-      await persistDeletedAt(this, { deletedAt: null })
+      return restoreModel(this, false)
+    }
 
-      return this
+    /**
+     * Restore model without running model hooks
+     */
+    async restoreQuietly(): Promise<this> {
+      return restoreModel(this, true)
     }
 
     /**
@@ -222,6 +236,19 @@ export function withSoftDeletes<T extends NormalizeConstructor<typeof BaseModel>
       this.$forceDelete = true
       try {
         await this.delete()
+      } finally {
+        this.$forceDelete = previous
+      }
+    }
+
+    /**
+     * Force delete model without running model hooks
+     */
+    async forceDeleteQuietly(): Promise<void> {
+      const previous = this.$forceDelete
+      this.$forceDelete = true
+      try {
+        await this.deleteQuietly()
       } finally {
         this.$forceDelete = previous
       }

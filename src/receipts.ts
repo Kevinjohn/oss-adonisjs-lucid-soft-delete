@@ -28,6 +28,7 @@ type KnexLike = {
 
 const SUPPORTED_DIALECTS = new Set(['postgres', 'mysql', 'sqlite3', 'better-sqlite3'])
 const REJECTED_GROUPINGS = new Set(['join', 'group', 'having', 'order', 'union'])
+const RECEIPT_WRITE_CHUNK_SIZE = 500
 
 /** Returns true for receipt mode. Throws InvalidArgumentsException for malformed options. */
 export function requireValidReceiptMode(options: unknown): boolean {
@@ -121,7 +122,8 @@ export async function executeWithReceipt(
   write: (target: Query) => Promise<unknown[]>
 ): Promise<BulkReceipt> {
   const primaryKeyAttribute = query.model.primaryKey
-  const primaryKeyColumn = query.model.$getColumn(primaryKeyAttribute)!.columnName
+  const primaryKeyColumn =
+    query.model.$getColumn(primaryKeyAttribute)?.columnName ?? primaryKeyAttribute
   const dialect = query.client.dialect.name
 
   if (dialect === 'postgres') {
@@ -143,10 +145,14 @@ export async function executeWithReceipt(
   const ids = rows.map((row) => convertDriverPrimaryKey(row[primaryKeyColumn]))
   if (ids.length === 0) return { count: 0, ids }
 
-  const target = query.clone()
-  // Lucid types omit binary bindings, though Knex accepts the raw driver values.
-  target.whereIn(reference, ids as string[])
-  const affectedRowCount = countAffectedRows(await write(target))
+  let affectedRowCount = 0
+  for (let offset = 0; offset < ids.length; offset += RECEIPT_WRITE_CHUNK_SIZE) {
+    const chunk = ids.slice(offset, offset + RECEIPT_WRITE_CHUNK_SIZE)
+    const target = query.clone()
+    // Lucid types omit binary bindings, though Knex accepts the raw driver values.
+    target.whereIn(reference, chunk as string[])
+    affectedRowCount += countAffectedRows(await write(target))
+  }
   if (affectedRowCount !== ids.length)
     throw new E_BULK_RECEIPT_DIVERGED(ids.length, affectedRowCount)
   return { count: affectedRowCount, ids }

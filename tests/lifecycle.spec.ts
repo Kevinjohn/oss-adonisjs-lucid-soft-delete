@@ -611,6 +611,62 @@ test.group('Soft-delete lifecycle', (group) => {
     assert.isNull(await db.from('users').where('id', record.id).first())
   })
 
+  test('restoreQuietly restores a trashed model without hooks and enforces restore guards', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const record = await seedRecord()
+    await record.deleteQuietly()
+    LifecycleRecord.events = []
+
+    const restored = await record.restoreQuietly()
+    assert.strictEqual(restored, record)
+    assert.deepEqual(LifecycleRecord.events, [])
+    assert.isFalse(record.trashed)
+
+    // No-op on an active model
+    assert.strictEqual(await record.restoreQuietly(), record)
+    assert.deepEqual(LifecycleRecord.events, [])
+
+    // Rejects unpersisted
+    const unsaved = new LifecycleRecord()
+    await assert.rejects(() => unsaved.restoreQuietly(), /not persisted/)
+
+    // Rejects omitted projection
+    await record.deleteQuietly()
+    const projected = (await LifecycleRecord.onlyTrashed()
+      .select('id')
+      .where('id', record.id)
+      .firstOrFail()) as LifecycleRecord
+    await assert.rejects(() => projected.restoreQuietly(), /without loading deletedAt/)
+
+    // Rejects force-deleted
+    await record.forceDeleteQuietly()
+    await assert.rejects(() => record.restoreQuietly(), /force deleted/)
+  })
+
+  test('forceDeleteQuietly physically deletes without hooks and restores $forceDelete', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const record = await seedRecord()
+    LifecycleRecord.events = []
+
+    await record.forceDeleteQuietly()
+
+    assert.deepEqual(LifecycleRecord.events, [])
+    assert.isTrue(record.$isDeleted)
+    assert.isFalse(record.$forceDelete)
+    assert.isNull(await db.from('users').where('id', record.id).first())
+
+    // Restores $forceDelete when rejecting on an unpersisted instance
+    const unsaved = new LifecycleRecord()
+    await assert.rejects(() => unsaved.forceDeleteQuietly(), /not persisted/)
+    assert.isFalse(unsaved.$forceDelete)
+  })
+
   test('deleteQuietly rejects on a trashed model after forceDelete', async ({ assert }) => {
     const statements: string[] = []
     const db = await createDatabase((event) => statements.push(event.sql))
