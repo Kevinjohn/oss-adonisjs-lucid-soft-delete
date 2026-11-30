@@ -2,7 +2,7 @@
 
 ## Source baseline and scope
 
-Reviewed source baseline is commit [`c6dc3ef2566ded09217a0a9484020fb1d74ab677`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/c6dc3ef2566ded09217a0a9484020fb1d74ab677). The catalogue was reconciled against package and embedded starter source at that commit. This source includes the unreleased `withSoftDeletes` rename; the v0.4.0 archive exports `SoftDeletes` instead (see the [upgrade notes](../CHANGELOG.md#unreleased)). The administrator rule in the demo stories is reconciled to the embedded starter source. The catalogue covers the public Lucid mixin and builder methods, provider configuration, read behavior, lifecycle writes, receipts, the example group recovery service, the account deletion, deleted-account list and restore flows in the [API](../examples/starter/api), [hypermedia](../examples/starter/hypermedia), [React](../examples/starter/inertia_react) and [Vue](../examples/starter/inertia_vue) apps, and documented query boundaries.
+Reviewed package source baseline is commit [`9a61d2f9216bf1305bd46356df660d7a9d504677`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/9a61d2f9216bf1305bd46356df660d7a9d504677). The Demo stories retain their previous review at [`c6dc3ef`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/c6dc3ef2566ded09217a0a9484020fb1d74ab677). Release v0.5.0 exports `withSoftDeletes` and adds the quiet instance methods. The starter administrator rule below refers to that historical baseline. The catalogue covers the public Lucid mixin and builder methods, provider configuration, read behavior, lifecycle writes, receipts, the example group recovery service, the account deletion, deleted-account list and restore flows in the [API](../examples/starter/api), [hypermedia](../examples/starter/hypermedia), [React](../examples/starter/inertia_react) and [Vue](../examples/starter/inertia_vue) apps, and documented query boundaries.
 
 ## Roles and product boundary
 
@@ -15,7 +15,9 @@ These are integration contexts, not package-defined permission roles. The packag
 
 ## Availability and evidence
 
-Current describes an API or setup path present in source under its stated conditions. Demo describes a flow present only in the example or starter apps. Operator describes configuration or schema work outside an application UI. Source availability is not runtime verification. Stories link the implementation and relevant existing tests; tests were inspected but not run for this documentation change.
+Current describes an API or setup path present in source under its stated conditions. Demo describes a flow present only in the example or starter apps. Operator describes configuration or schema work outside an application UI. Source availability is not runtime verification. Story coverage links identify existing scenarios. The package review used implementation and contract documentation.
+
+The [package root](../index.ts) and [`/types` module](../src/types.ts) expose the shared model, instance and receipt types. The [`/bindings` module](../src/bindings/model_query_builder.ts) exposes standalone builder registration. The [provider](../providers/lucid_soft_delete_provider.ts) runs the same registration on application boot.
 
 ## Source map
 

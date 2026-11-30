@@ -12,7 +12,7 @@ As an application developer, I want to register the package provider, add the nu
 ## Acceptance criteria
 
 - Ace configure adds the package provider to `adonisrc.ts`. Rerunning configuration keeps a single provider entry. After application startup, the provider's `boot()` imports Lucid's `ModelQueryBuilder` and calls `extendModelQueryBuilder`.
-- For standalone Lucid without the provider, call `extendModelQueryBuilder(ModelQueryBuilder)` from the package bindings before using builder macros and wrappers.
+- For standalone Lucid without the provider, import `extendModelQueryBuilder` from `@kevinjohn/adonisjs-lucid-soft-delete/bindings` and call it with Lucid’s `ModelQueryBuilder` before using builder macros and wrappers.
 - A soft-deletable table has a nullable timestamp column corresponding to the mixin's `deletedAt` column mapping.
 - Composing `withSoftDeletes` into the model installs Lucid fetch hooks and instance lifecycle methods for that model.
 - This package does not create application routes, authentication, authorization, migrations, or a user interface.
@@ -21,7 +21,10 @@ As an application developer, I want to register the package provider, add the nu
 
 ```mermaid
 flowchart TD
-    A["Install package and Luxon"] --> B["Run the Ace configure command"]
+    A["Install package and Luxon"] --> S{"Host type?"}
+    S -->|AdonisJS application| B["Run the Ace configure command"]
+    S -->|Standalone Lucid| T["Register the builder extension"]
+    T --> C
     B --> C["Add nullable deleted_at column"]
     C --> D["Compose withSoftDeletes into the Lucid model"]
     D --> E["Model operations use deletion lifecycle and query scopes"]
@@ -35,7 +38,7 @@ Scope: configure hook registers provider; provider boot extends Lucid builder; m
 flowchart TD
     A["configure command"] --> B["createCodemods"] --> C["updateRcFile and addProvider"] --> D["Provider boot on application startup"] --> E["extendModelQueryBuilder"]
     F["Developer separately composes withSoftDeletes"] --> G["Declare hooks and lifecycle methods"]
-    H["Standalone Lucid caller"] --> E
+    H["Standalone caller imports extendModelQueryBuilder from package bindings"] --> E
 ```
 
 **Code references:** [configure](../../configure.ts), [provider boot](../../providers/lucid_soft_delete_provider.ts), [builder extension](../../src/bindings/model_query_builder.ts), [mixin hooks](../../src/mixin.ts), [getting started](../../docs/guide/getting-started.md).
