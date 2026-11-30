@@ -8,7 +8,7 @@ Requires Node.js 24+, AdonisJS 7 and Lucid 22; supported test databases are SQLi
 
 ## Requirements
 
-Use peer dependencies `@adonisjs/core` 7, `@adonisjs/lucid` 22 and `luxon` 3.4.4+, with TypeScript 5.9.3 or 6.0.3+. Compose `withSoftDeletes` with `BaseModel`, map nullable `deletedAt` to `deleted_at`, and register the package provider before using query builder macros.
+Use peer dependencies `@adonisjs/core` 7, `@adonisjs/lucid` 22 and `luxon` `^3.4.4`. The optional TypeScript peer range is `^5.9.3 || ^6.0.3`. Compose `withSoftDeletes` with `BaseModel`, map nullable `deletedAt` to `deleted_at`, and register the package provider before using query builder macros.
 
 ## Install
 
@@ -26,8 +26,8 @@ Instance `delete()` soft-deletes and runs Lucid hooks; `restore()` clears the ti
 ## Invariants: do not break these
 
 1. Ordinary model reads hide deleted rows. `withTrashed()` and `onlyTrashed()` affect the root query; choose a mode in relation callbacks too.
-2. Builder `delete()` and `del()` are physical deletes; use explicit lifecycle methods.
-3. Builder `forceDelete()` is destructive; keep a trusted caller predicate or selected IDs. Default mode includes active rows.
+2. On a fresh builder, direct `delete()` and `del()` physically delete matching rows in either state, regardless of read mode.
+3. Builder `onlyTrashed().forceDelete()` physically deletes only trashed matches. Default and `withTrashed()` modes include both states. Keep a trusted caller predicate or selected IDs.
 4. Soft deletion does not authorize writes, cascade to related rows or erase retained data.
 5. Raw SQL, pojo queries, joins and embedded subqueries need their own qualified deletion predicate where required.
 6. Builder lifecycle methods run no model hooks and do not update `updatedAt`.

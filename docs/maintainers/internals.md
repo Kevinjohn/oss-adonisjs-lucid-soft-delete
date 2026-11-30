@@ -29,11 +29,10 @@ suppress source edit links; authored guides retain them.
 
 ## Deliberate compatibility differences
 
-The root exports descriptive lifecycle exceptions, their existing `E_*` aliases and the
-`errors` namespace. Keep those imports stable. Masquerade's request-error union serves a
-different domain; it is not a naming template for model lifecycle failures. This package has
-no separate `./errors` export; callers use the root exports. Its `./types/*` wildcard remains a
-supported declaration entry point. Add an alias only for a concrete compatibility need.
+The package root exports the `E_*` constructors, `LifecycleWriteUnsupportedException` and the
+`errors` namespace. The namespace exposes all descriptive exception classes alongside their
+code-named aliases. Keep those imports stable. The `./types/*` wildcard remains a supported
+declaration entry point. Add an alias only for a concrete compatibility need.
 
 The provider owns the Lucid query-builder type declarations and installs the macros during boot.
 The `./types/querybuilder` subpath forwards the declarations for consumers, including standalone

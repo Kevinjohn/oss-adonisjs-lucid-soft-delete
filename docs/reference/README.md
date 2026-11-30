@@ -441,9 +441,11 @@ When the type guard returns true, it adds the marker to the existing type. A val
 
 ## Errors
 
-Use the package root’s `errors` namespace to catch a package exception by its stable code.
-Each code and its named class refer to the same constructor. Use the named class as an instance
-type, for example `errors.BulkReceiptDivergedException`.
+Import code-named constructors such as `E_BULK_RECEIPT_DIVERGED` directly from the package
+root, or access them through its `errors` namespace. Access the descriptive classes through
+`errors` as shown below. `LifecycleWriteUnsupportedException` is also a direct root export.
+Each code-named constructor and its descriptive class refer to the same constructor. Use the
+descriptive class as an instance type, for example `errors.BulkReceiptDivergedException`.
 
 ```ts
 import { errors } from '@kevinjohn/adonisjs-lucid-soft-delete'
