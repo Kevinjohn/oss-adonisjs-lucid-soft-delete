@@ -4,10 +4,15 @@
 
 ## 0.6.0 - 2026-11-30
 
+### Changed
+
 - Clarify in troubleshooting, the API reference and the receipt story that callers must roll
   back their transaction when a receipt-mode write fails. A driver error can follow successful
   writes in earlier SQLite or MySQL batches. Let the error escape a managed transaction or
   explicitly roll back a manual one.
+
+### Fixed
+
 - Simplify Markdown heading-anchor checking and handle escaped parentheses in link destinations.
   Add regression coverage for common headings and balanced link destinations.
 
