@@ -85,6 +85,33 @@ test.group('Documentation checks', () => {
     assert.deepEqual(await checkDocumentation(root, ['README.md']), [])
   })
 
+  test('accepts linked headings, inline HTML, and parentheses in link destinations', async ({
+    assert,
+    cleanup,
+  }) => {
+    const root = await fixture(
+      {
+        'README.md': [
+          '# [Guide](guide.md) <span>with</span> `Model<T>` and __examples__',
+          '[Heading](#guide-with-modelt-and-examples)',
+          '[Balanced](notes(v1).md "Release notes")',
+          '[Escaped](notes\\(v1\\).md)',
+          '[Named](#named)',
+          '<a name="named"></a>',
+        ].join('\n'),
+        'guide.md': '# Guide\n',
+        'notes(v1).md': '# Notes\n',
+      },
+      cleanup
+    )
+    assert.deepEqual(await checkDocumentation(root, ['README.md']), [])
+    await rm(join(root, 'notes(v1).md'))
+    assert.deepEqual(await checkDocumentation(root, ['README.md']), [
+      { file: 'README.md', line: 3, message: 'Missing file: notes(v1).md' },
+      { file: 'README.md', line: 4, message: 'Missing file: notes(v1).md' },
+    ])
+  })
+
   test('ignores links and headings in both fence styles and inline code', async ({
     assert,
     cleanup,

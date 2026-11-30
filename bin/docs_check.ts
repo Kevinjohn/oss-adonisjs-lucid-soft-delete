@@ -125,18 +125,18 @@ function collectAnchors(markdown: Markdown): Set<string> {
       found.add(match[1])
     const heading = line.match(/^ {0,3}#{1,6}\s+(.+?)(?:\s+#+)?\s*$/)?.[1]
     if (!heading) continue
-    const base = heading
-      .toLowerCase()
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-      .replace(
-        /(`+)(.*?)\1|<[^>]+>|(?<![\p{L}\p{N}])_{1,2}([^_]+)_{1,2}(?![\p{L}\p{N}])/gu,
-        (
-          _match,
-          ticks: string | undefined,
-          code: string | undefined,
-          emphasis: string | undefined
-        ) => (ticks ? code! : (emphasis ?? ''))
-      )
+    const label = heading.toLowerCase().replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    const text: string[] = []
+    let offset = 0
+    for (const match of label.matchAll(
+      /(`+)(.*?)\1|<[^>]+>|(?<![\p{L}\p{N}])_{1,2}([^_]+)_{1,2}(?![\p{L}\p{N}])/gu
+    )) {
+      text.push(label.slice(offset, match.index), match[2] ?? match[3] ?? '')
+      offset = match.index + match[0].length
+    }
+    text.push(label.slice(offset))
+    const base = text
+      .join('')
       .replace(/[`*~]/g, '')
       .replace(/[^\p{L}\p{N}\s_-]/gu, '')
       .replace(/\s/g, '-')
@@ -185,7 +185,7 @@ function collectLinks(markdown: Markdown): { target: string; line: number }[] {
     const line = raw.replace(/(`+).*?\1/g, (match) => ' '.repeat(match.length))
     if (/^ {0,3}\[[^\]]+\]:/.test(line)) continue
     for (const match of line.matchAll(
-      /!?\[[^\]]*\]\((<[^>]+>|(?:\\.|[^()\s]|\([^()]*\))+)(?:\s+["'][^"']*["'])?\)/g
+      /!?\[[^\]]*\]\((<[^>]+>|(?:\\.|[^\\()\s]|\([^()]*\))+)(?:\s+["'][^"']*["'])?\)/g
     )) {
       output.push({
         target: match[1].replace(/^<|>$/g, '').replace(/\\([()])/g, '$1'),

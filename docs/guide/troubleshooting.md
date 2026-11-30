@@ -257,9 +257,9 @@ Source and tests: [relation lifecycle guard](../../src/bindings/model_query_buil
 
 **Check:** Confirm the builder uses `Model.query({ client: trx })`, `.useTransaction(trx)`, or a global transaction. Check for unsupported clauses and relation types before the call; these receipt-mode rejections happen before any statement. `E_BULK_RECEIPT_DIVERGED` means the write changed a different number of rows than the preselect returned.
 
-**Correction:** Remove unsupported query shapes or query related model rows by IDs with a supported builder. If `E_BULK_RECEIPT_DIVERGED` is thrown, the write has already run inside the caller's transaction, so roll back that transaction before continuing. The package does not roll it back automatically.
+**Correction:** Remove unsupported query shapes or query related model rows by IDs with a supported builder. Roll back the caller-owned transaction on any receipt-mode write failure, including an ordinary driver error or `E_BULK_RECEIPT_DIVERGED`. Let the error escape a managed transaction callback, or explicitly roll back a manually controlled transaction before continuing.
 
-**Expected result:** The caller commits the mutation and bookkeeping together after a matching receipt, or rolls back the transaction after divergence.
+**Expected result:** The caller commits the mutation and bookkeeping together after a matching receipt, or rolls back the transaction after a failed write.
 
 ## Hooks, `updatedAt`, custom `prepare`, or serialized fields differ in bulk operations
 
