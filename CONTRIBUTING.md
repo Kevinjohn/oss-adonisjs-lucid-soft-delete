@@ -76,7 +76,8 @@ typechecks with TypeScript 5.9.3 and 6.0.3, production build and app checks. It 
 access for fixture dependencies. The fixture supplies the host's Assembler dependency for configure;
 it is not a runtime dependency of the library.
 
-The _Tested against_ table in `README.md` mirrors `.github/workflows/checks.yml` and `compat.yml`; change them in the same PR.
+The [Tested against table](README-AGENTS.md#tested-against) mirrors `.github/workflows/checks.yml`
+and `.github/workflows/compat.yml`. Update the table when changing those checks.
 
 ## Code layout
 

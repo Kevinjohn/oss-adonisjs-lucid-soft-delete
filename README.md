@@ -15,8 +15,8 @@ A `deleted_at` soft-delete mixin for AdonisJS 7 Lucid models:
 Soft delete libraries often surprise developers on bulk queries — silently turning a query builder
 `delete()` into a soft delete or letting trashed rows leak through relationships. This mixin keeps
 the contract sharp: ordinary model queries hide rows with `deleted_at`, instance `delete()` soft
-deletes through Lucid hooks, `restore()` brings them back, and query builder `softDelete()` vs
-`forceDelete()` / `delete()` are kept distinct so you never purge rows by accident.
+deletes through Lucid hooks, and `restore()` brings them back. Use the explicit builder
+lifecycle methods for bulk changes.
 
 ## Why use it
 
@@ -25,15 +25,18 @@ deletes through Lucid hooks, `restore()` brings them back, and query builder `so
 - **Explicit recycle-bin queries.** `withTrashed()` and `onlyTrashed()` opt into deleted rows;
   standard queries exclude them automatically.
 - **Predictable bulk operations.** Query builder `softDelete()` marks rows recoverable, while
-  `delete()`, `del()` and `forceDelete()` perform physical deletes (even after `onlyTrashed()`).
-  See [choose an operation](docs/reference/README.md#choose-an-operation).
-- **Typed exceptions.** Identify failures via `errors` (for example
-  `error instanceof errors.E_MODEL_NOT_PERSISTED`); see
+  `onlyTrashed().forceDelete()` permanently removes only trashed matches. Default and
+  `withTrashed()` modes allow both active and trashed matches for `forceDelete()`. On a fresh
+  builder, direct Lucid `delete()` and `del()` physically delete matching rows in either state,
+  regardless of the chosen read mode. See [choose an operation](docs/reference/README.md#choose-an-operation).
+- **Typed exceptions.** Import `errors` or code-named constructors from the package root.
+  For example, check `error instanceof errors.E_MODEL_NOT_PERSISTED`. See
   [errors](docs/reference/README.md#errors).
 
 ## Install
 
-Requires Node.js 24+, AdonisJS 7, Lucid 22 and Luxon 3.4.4+ (`@types/luxon` if using TypeScript)
+Requires Node.js 24+, AdonisJS 7, Lucid 22 and Luxon `^3.4.4`. The optional TypeScript peer
+range is `^5.9.3 || ^6.0.3`. Install `@types/luxon` when using TypeScript
 ([0.5.0 release notes](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/tag/v0.5.0)):
 
 ```sh
