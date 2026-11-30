@@ -19,12 +19,8 @@ rows permanently. See [the operation guide](docs/reference/README.md#choose-an-o
 
 ## Install
 
-The command below installs `v0.4.0`, which exports the mixin as `SoftDeletes`. The examples in
-this checkout use the unreleased `withSoftDeletes` name. Use the name from your installed version
-in both the import and `compose()` call. See the [upgrade example](CHANGELOG.md#unreleased).
-
 ```sh
-pnpm add https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/download/v0.4.0/kevinjohn-adonisjs-lucid-soft-delete-0.4.0.tgz luxon
+pnpm add https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/download/v0.5.0/kevinjohn-adonisjs-lucid-soft-delete-0.5.0.tgz luxon
 node ace configure @kevinjohn/adonisjs-lucid-soft-delete
 ```
 
