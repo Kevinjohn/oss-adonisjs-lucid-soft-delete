@@ -4,37 +4,47 @@
 [![Node.js 24+](https://img.shields.io/badge/node-%3E%3D24-339933)](package.json)
 [![AdonisJS 7](https://img.shields.io/badge/AdonisJS-7-5a45ff)](https://adonisjs.com)
 
-> Pre-release. Installed from GitHub releases; not on npm.
+> Pre-release (`0.5.0`). Installed from GitHub releases; not published to npm.
 
-## What you get
+A `deleted_at` soft-delete mixin for AdonisJS 7 Lucid models:
 
-A soft-delete mixin for AdonisJS 7 Lucid models. Deleted rows stay in the database with a
-`deleted_at` timestamp. Ordinary model queries hide them; use explicit methods to include,
-restore or permanently remove them. Instance methods follow Lucid model lifecycle hooks, while
-builder methods support bulk operations and optional transaction receipts.
+- Automatic exclusion from ordinary queries (`withTrashed` / `onlyTrashed` to opt in)
+- Lucid model lifecycle hooks on soft delete and restore
+- Unambiguous bulk operations (`softDelete()` vs physical `delete()` / `forceDelete()`)
 
-Builder `delete()` and `del()` are physical deletes, even after `onlyTrashed()`. Use builder
-`softDelete()` for recoverable bulk deletion and `forceDelete()` only when you intend to remove
-rows permanently. See [the operation guide](docs/reference/README.md#choose-an-operation).
+Soft delete libraries often surprise developers on bulk queries — silently turning a query builder
+`delete()` into a soft delete or letting trashed rows leak through relationships. This mixin keeps
+the contract sharp: ordinary model queries hide rows with `deleted_at`, instance `delete()` soft
+deletes through Lucid hooks, `restore()` brings them back, and query builder `softDelete()` vs
+`forceDelete()` / `delete()` are kept distinct so you never purge rows by accident.
+
+## Why use it
+
+- **Drop-in model mixin.** Compose `withSoftDeletes` onto any Lucid model with a nullable
+  `deleted_at` timestamp column.
+- **Explicit recycle-bin queries.** `withTrashed()` and `onlyTrashed()` opt into deleted rows;
+  standard queries exclude them automatically.
+- **Predictable bulk operations.** Query builder `softDelete()` marks rows recoverable, while
+  `delete()`, `del()` and `forceDelete()` perform physical deletes (even after `onlyTrashed()`).
+  See [choose an operation](docs/reference/README.md#choose-an-operation).
+- **Typed exceptions.** Identify failures via `errors` (for example
+  `error instanceof errors.E_MODEL_NOT_PERSISTED`); see
+  [errors](docs/reference/README.md#errors).
 
 ## Install
+
+Requires Node.js 24+, AdonisJS 7, Lucid 22 and Luxon 3.4.4+ (`@types/luxon` if using TypeScript)
+([0.5.0 release notes](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/tag/v0.5.0)):
 
 ```sh
 pnpm add https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/download/v0.5.0/kevinjohn-adonisjs-lucid-soft-delete-0.5.0.tgz luxon
 node ace configure @kevinjohn/adonisjs-lucid-soft-delete
 ```
 
-`@adonisjs/assembler` `^8.0.0` is an optional peer used only by the configure command's codemods.
-Configure adds `@kevinjohn/adonisjs-lucid-soft-delete/lucid_soft_delete_provider` to the providers
-in `adonisrc.ts`. That provider installs the lifecycle methods on Lucid's model query builder.
-The installed-consumer gate exercises configure twice and compiles the installed declarations with
-TypeScript 5.9.3 and 6.0.3.
-
-## Configure your models
-
-The package is configured per model. Add a nullable `deleted_at` timestamp column to each
-soft-deletable table, then compose the `withSoftDeletes` mixin into its model as shown below. The
-[getting started guide](docs/guide/getting-started.md#add-the-column-to-an-existing-application) shows the migration.
+`configure` registers `@kevinjohn/adonisjs-lucid-soft-delete/lucid_soft_delete_provider` in
+`adonisrc.ts` (requires optional peer `@adonisjs/assembler ^8.0.0`). Add a nullable `deleted_at`
+timestamp column to each soft-deletable table; see
+[adding the column](docs/guide/getting-started.md#add-the-column-to-an-existing-application).
 
 ## Quick example
 
@@ -57,7 +67,7 @@ export default class User extends compose(BaseModel, withSoftDeletes) {
 }
 ```
 
-Delete, look in the recycle bin, restore:
+Delete, inspect the recycle bin and restore:
 
 <!-- source: examples/app/app/services/readme_example.ts#readme -->
 
@@ -78,56 +88,24 @@ export async function demonstrateRecovery(email: string) {
 }
 ```
 
-Calling `await demonstrateRecovery('alex@example.test')` with an unused email returns
-`{ id: <created id>, hidden: true, inRecycleBin: true, visibleAgain: true }`. The row remains in the
-database. The [getting started guide](docs/guide/getting-started.md) gives the full setup and also shows how to
-purge a row deliberately.
+## Where to go next
 
-## Documentation
+- **Docs site**: [kevinjohn.github.io/oss-adonisjs-lucid-soft-delete](https://kevinjohn.github.io/oss-adonisjs-lucid-soft-delete/) ([getting started](docs/guide/getting-started.md), [recipes](docs/recipes/index.md), [API reference](docs/reference/README.md), [scope contract](docs/reference/scope-contract.md), [troubleshooting](docs/guide/troubleshooting.md)).
+- **User stories**: [user-stories/README.md](user-stories/README.md) — source-reviewed query
+  scopes, lifecycle hooks, batch operations and Mermaid diagrams.
+- **Coding agents**: [README-AGENTS.md](README-AGENTS.md) — package invariants, contracts and source
+  map.
+- **Runnable examples**: used across all four apps in
+  [Starter Examples](https://github.com/Kevinjohn/oss-adonisjs-starter-examples/tree/v0.18.0/apps).
+- **Project files**: [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md),
+  [SECURITY.md](SECURITY.md).
 
-- [Getting started](docs/guide/getting-started.md): add soft deletes to an application.
-- [Recipes](docs/recipes/index.md): batch operations, transactions, counts and fixtures.
-- [API reference](docs/reference/README.md): methods, return values, hooks, errors and types.
-- [Scope contract](docs/reference/scope-contract.md): query paths and relationship behavior.
-- [Troubleshooting](docs/guide/troubleshooting.md): common symptoms, causes and fixes.
-- [Maintainer verification](docs/maintainers/verification.md): local test databases and checks.
-- Apps moving from the previous package name or the original package: uninstall the previous package, change its imports to `@kevinjohn/adonisjs-lucid-soft-delete`, remove its provider entry from `adonisrc.ts`, then run `node ace configure @kevinjohn/adonisjs-lucid-soft-delete`. Models that still import the previous package are not recognised by this provider.
+## Tested against
 
-## Errors
-
-Import `errors` from `@kevinjohn/adonisjs-lucid-soft-delete` and identify package exceptions by
-their stable code constructors, such as `error instanceof errors.E_MODEL_NOT_PERSISTED`.
-Each named class is also available in the namespace for instance type annotations.
-See the [error reference](docs/reference/README.md#errors) for all exports.
-
-## Supported versions
-
-Requires Node.js 24+, AdonisJS 7, Lucid 22 and Luxon 3.4.4+ (3.x). TypeScript is an optional peer supported at `^5.9.3 || ^6.0.3`; install a supported version separately if your application uses TypeScript. The package's declarations expose Luxon's `DateTime` type, so TypeScript applications that do not already have Luxon declarations should install `@types/luxon`.
-
-### Tested against
-
-|                         | Every pull request | Weekly and on matching pull requests    |
-| ----------------------- | ------------------ | --------------------------------------- |
-| Node.js                 | 24                 | 24                                      |
-| AdonisJS core           | locked version     | lowest supported (7.0.0) and latest 7.x |
-| Lucid                   | locked version     | lowest supported and latest 22.x        |
-| Assembler (configure)   | locked version     | lowest supported (8.0.0) and latest 8.x |
-| SQLite (better-sqlite3) | yes                | —                                       |
-| PostgreSQL 16           | yes                | yes, with the lowest and latest peers   |
-| MySQL 8.4               | yes                | yes, with the locked peers              |
-
-## Contributing
-
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and checks,
-and [SECURITY.md](SECURITY.md) for vulnerability reports and the support window.
+CI tests Node.js 24, AdonisJS 7 and Lucid 22 (locked, minimum and latest peer versions) against
+SQLite, PostgreSQL 16 and MySQL 8.4.
 
 ## License
 
 [MIT](LICENSE.md). Originally created by Lookin Anton as
 [adonis-lucid-soft-deletes](https://github.com/lookinlab/adonis-lucid-soft-deletes).
-
-## User story catalogue
-
-See the [source-reviewed user story catalogue](user-stories/README.md) for capability coverage and code-backed action flows, including demo journeys in this repository's local test fixtures.
-
-For runnable applications, use the tested [Starter Examples apps](https://github.com/Kevinjohn/oss-adonisjs-starter-examples/tree/v0.18.0/apps).
