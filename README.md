@@ -99,7 +99,7 @@ export async function demonstrateRecovery(email: string) {
 - **Coding agents**: [README-AGENTS.md](README-AGENTS.md) — package invariants, contracts and source
   map.
 - **Runnable examples**: used across all four apps in
-  [Starter Examples](https://github.com/Kevinjohn/oss-adonisjs-starter-examples/tree/v0.18.0/apps).
+  [Starter Examples](https://github.com/Kevinjohn/oss-adonisjs-starter-examples/tree/v0.19.0/apps).
 - **Project files**: [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md),
   [SECURITY.md](SECURITY.md).
 
