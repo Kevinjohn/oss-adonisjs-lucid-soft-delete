@@ -1,0 +1,7 @@
+# Reviewed historical fixture fingerprints. New occurrences are scanned.
+# Fixed app key for a local test/example.
+db09d9665a28a60296a2c8cf3bcd0079c6ad6f84:examples/starter/api/.env.example:generic-api-key:9
+# Fixed app key for a local test/example.
+db09d9665a28a60296a2c8cf3bcd0079c6ad6f84:examples/starter/hypermedia/.env.example:generic-api-key:9
+# Fixed app key for a local test/example.
+db09d9665a28a60296a2c8cf3bcd0079c6ad6f84:examples/starter/inertia_react/.env.example:generic-api-key:9
