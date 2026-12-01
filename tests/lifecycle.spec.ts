@@ -598,19 +598,6 @@ test.group('Soft-delete lifecycle', (group) => {
     assert.isFalse(record.trashed)
   })
 
-  test('deleteQuietly with $forceDelete physically deletes without hooks', async ({ assert }) => {
-    const db = await createDatabase()
-    await createTables(db)
-    const record = await seedRecord()
-
-    record.$forceDelete = true
-    await record.deleteQuietly()
-
-    assert.deepEqual(LifecycleRecord.events, [])
-    assert.isTrue(record.$isDeleted)
-    assert.isNull(await db.from('users').where('id', record.id).first())
-  })
-
   test('restoreQuietly restores a trashed model without hooks and enforces restore guards', async ({
     assert,
   }) => {

@@ -56,8 +56,8 @@ export interface SoftDeletesInstance {
   deletedAt?: DateTime | null
   /** True when the loaded deletion time is non-null. Does not query the database. */
   readonly trashed: boolean
-  /** Used by the instance deletion path; prefer calling forceDelete(). */
-  $forceDelete: boolean
+  /** True while running a force-delete operation on this instance in the current async context. */
+  readonly $forceDelete: boolean
   /**
    * Clears the deletion timestamp of a persisted instance through the normal save hooks.
    *

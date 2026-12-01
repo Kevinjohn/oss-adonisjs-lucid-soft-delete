@@ -97,7 +97,9 @@ Read-only getter. It returns whether the loaded `deletedAt` value is neither `nu
 
 ### `$forceDelete` flag
 
-Public boolean used by the instance deletion path. `forceDelete()` temporarily sets it and restores its prior value in `finally`, including on failure. Do not set it as a substitute for calling the method.
+Read-only boolean for inspecting the deletion intent in model hooks. It is true inside a
+`forceDelete()` or `forceDeleteQuietly()` operation on that instance. A nested `delete()` or
+`deleteQuietly()` uses its own soft-delete intent.
 
 ## Read modes
 
@@ -119,7 +121,9 @@ The public `SoftDeletesStatics` contract also exposes `ignoreDeleted(query)`, `i
 
 Instance methods act on one model and use that instance's Lucid query client, including a named-connection client used to fetch it. Change the transaction with `useTransaction(trx)`. The package does not open a transaction. For a caller-owned transaction, fetch with `query({ client: trx })` or attach it with `useTransaction(trx)`; commit or roll back it yourself. A rollback does not rewind the in-memory model. See [transaction state](#caller-owned-transactions-and-model-state).
 
-Await each lifecycle operation before starting another operation on the same model instance. Concurrent calls on one mutable instance are not supported: they share attributes and lifecycle flags, so overlapping calls can leave stale in-memory state even when both reject. If calls have overlapped, wait for all of them to settle, then discard that instance and fetch a fresh one before performing another mutation. This limitation concerns the same in-memory object, not a promise of database isolation between separate instances.
+Await lifecycle operations before starting an independent mutation on the same instance. Separate
+calls have independent delete intent, but they still share model attributes and persistence state.
+Hooks can await a lifecycle operation on the instance when its current state allows it.
 
 ### `delete()`
 
@@ -127,9 +131,9 @@ Soft-deletes a persisted active instance by saving a local deletion timestamp. I
 
 - **Eligible state:** Persisted, not physically deleted, active or trashed model; an unpersisted instance rejects with `E_MODEL_NOT_PERSISTED`. Lucid rejects a physically deleted instance through its deleted-instance check.
 - **Return/no-op:** `Promise<void>`. If already trashed, not physically deleted, and `deletedAt` is unchanged, it skips the write and hooks; other dirty attributes remain dirty and are not saved by that no-op. If `deletedAt` is dirty on a persisted, non-deleted instance, it writes again with a new deletion timestamp.
-- **Hooks:** On the soft-delete write, Lucid runs `beforeDelete` → `beforeUpdate` → `beforeSave` → database write → `afterUpdate` → `afterSave` → `afterDelete`. Hook and database errors propagate. An after-hook can fail after the write completed.
+- **Hooks:** On the soft-delete write, Lucid runs `beforeDelete` → `beforeUpdate` → `beforeSave` → database write → `afterUpdate` → `afterSave` → `afterDelete`. Hook and database errors propagate. An after-hook can fail after the write completed. In `afterDelete`, the instance reflects the saved soft-delete state and can be restored.
 - **Dirty fields and timestamps:** Dirty fields are saved with the deletion timestamp. Configured automatic `updatedAt` advances. Lucid column `prepare` functions run.
-- **Client:** Uses the instance's client; a caller transaction must be attached to the instance. A fetched projection without `deletedAt` reads that column through the instance's write client before deleting. If the stored row is already trashed, deletion skips the write and hooks. An active row still follows the normal delete path.
+- **Client:** Uses the instance's client; a caller transaction must be attached to the instance. A fetched projection without `deletedAt` reads that column through the instance's write client before deleting. It skips the write and hooks for a trashed or missing row and marks the instance physically deleted if the row is missing.
 
 ```ts
 const user = await User.findOrFail(userId)
@@ -146,14 +150,12 @@ Takes the same active-to-trashed path as `delete()` using Lucid's quiet save met
 - **Return/no-op:** `Promise<void>`. Repeating a delete on a trashed, non-deleted instance with unchanged `deletedAt` is a no-op; other dirty attributes remain unsaved on that no-op. If `deletedAt` is dirty on a persisted, non-deleted instance, it writes again with a new deletion timestamp.
 - **Hooks:** No model hooks run. Errors from the persistence operation propagate.
 - **Dirty fields and timestamps:** A soft-delete write saves other dirty fields and advances configured `updatedAt`; column `prepare` runs. The no-op writes nothing.
-- **Client:** Uses the instance's client, including any caller transaction attached to it. A fetched projection without `deletedAt` reads that column through the instance's write client before deleting and skips the write when the stored row is already trashed.
+- **Client:** Uses the instance's client, including any caller transaction attached to it. A fetched projection without `deletedAt` reads that column through the instance's write client before deleting. It skips the write for a trashed or missing row and marks the instance physically deleted if the row is missing.
 
 ```ts
 const user = await User.findOrFail(userId)
 await user.deleteQuietly()
 ```
-
-When `$forceDelete` is true, `deleteQuietly()` follows Lucid's physical quiet-delete path. Prefer the explicit `forceDelete()` or `forceDeleteQuietly()` API so the intent is clear.
 
 ### `restore()`
 
@@ -205,14 +207,13 @@ Physically deletes one persisted model through Lucid's instance delete path.
 - **Hooks:** Runs `beforeDelete` → physical delete → `afterDelete`; it does not run update/save hooks. Hook and database errors propagate. An `afterDelete` error can follow a completed physical delete.
 - **Dirty fields and timestamps:** Other dirty attributes are not saved. `updatedAt` is not advanced and column `prepare` does not run for a model update because no model update occurs.
 - **Client:** Uses the instance's client, including an attached caller transaction.
-- **Flag/error precedence:** It saves the prior `$forceDelete` value, sets it to `true`, calls `delete()`, and restores the prior flag in `finally`. `resolveDeleteOperation` checks persistence before the force flag; `E_MODEL_NOT_PERSISTED` therefore takes precedence for an unpersisted model. Restore checks persistence, then force-deleted state, then loaded deletion state.
 
 ```ts
 const user = await User.withTrashed().where('id', userId).firstOrFail()
 await user.forceDelete()
 ```
 
-`$forceDelete` is restored even if a hook or query fails. If an outer transaction rolls back a physical delete, the database row returns but the retained instance remains marked deleted; discard it and fetch a new model.
+If an outer transaction rolls back a physical delete, the database row returns but the retained instance remains marked deleted; discard it and fetch a new model.
 Use `forceDeleteQuietly()` when the physical delete should omit model hooks.
 
 ### Instance `forceDeleteQuietly()`
@@ -222,7 +223,6 @@ Physically deletes one persisted model without running model hooks.
 - **Eligible state:** Identical to `forceDelete()`. Unpersisted instances reject with `E_MODEL_NOT_PERSISTED`.
 - **Return/no-op:** `Promise<void>`. Removes the row physically and marks the instance `$isDeleted`.
 - **Hooks:** No model hooks run. Database errors propagate.
-- **Flag/error precedence:** Saves `$forceDelete`, sets it to `true`, calls `deleteQuietly()`, and restores the prior value in `finally`.
 
 ```ts
 const user = await User.withTrashed().where('id', userId).firstOrFail()
@@ -465,7 +465,7 @@ try {
 | Code or error                         | Class                                            | When it is thrown                                                                                                                                                                                                       |
 | ------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `E_MODEL_SOFT_DELETE`                 | `errors.ModelSoftDeleteException`                | A read mode or lifecycle builder macro is used with a model without the mixin, or the read filter or lifecycle macro needs a mapped `deletedAt` column that is missing.                                                 |
-| `E_MODEL_NOT_PERSISTED`               | `errors.ModelNotPersistedException`              | Instance `delete()`, `deleteQuietly()`, `restore()`, `restoreQuietly()`, `forceDelete()`, or `forceDeleteQuietly()` is called before the model has been persisted. Persistence is checked before the force-delete flag. |
+| `E_MODEL_NOT_PERSISTED`               | `errors.ModelNotPersistedException`              | Instance `delete()`, `deleteQuietly()`, `restore()`, `restoreQuietly()`, `forceDelete()`, or `forceDeleteQuietly()` is called before the model has been persisted. Persistence takes priority over force-delete intent. |
 | `E_MODEL_FORCE_DELETED`               | `errors.ModelForceDeletedException`              | `restore()` or `restoreQuietly()` is called on an instance Lucid marks as physically deleted.                                                                                                                           |
 | `E_MODEL_UNKNOWN_DELETION_STATE`      | `errors.ModelUnknownDeletionStateException`      | `restore()` or `restoreQuietly()` is called on a fetched instance whose projection omitted `deletedAt`; load the state or call `refresh()` if the row still exists.                                                     |
 | `E_LIFECYCLE_WRITE_UNSUPPORTED`       | `errors.LifecycleWriteUnsupportedException`      | A bulk lifecycle write is called on a many-to-many or has-many-through relation builder, or without receipt mode on a builder with `limit`, `offset` or `groupLimit`.                                                   |
