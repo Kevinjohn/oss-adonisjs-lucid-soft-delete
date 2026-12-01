@@ -9,22 +9,22 @@
 
 import { copySoftDeletesMode, type ScopedQuery } from './mode.ts'
 
-const PATCHED = Symbol.for('@kevinjohn/adonisjs-lucid-soft-delete/patched')
+type ApplyQueryFlags = (this: ScopedQuery, clone: ScopedQuery) => void
 
-export function installModePropagation(builder: { prototype: object }): void {
-  const prototype = builder.prototype as {
-    applyQueryFlags(query: ScopedQuery): void
-  }
-  if (Object.hasOwn(prototype, PATCHED)) return
+const propagating = new WeakSet<ScopedQuery>()
 
-  const original = prototype.applyQueryFlags
-  Object.defineProperty(prototype, 'applyQueryFlags', {
-    configurable: true,
-    value(this: ScopedQuery, clone: ScopedQuery) {
+/** Preserve the visibility mode and table alias after Lucid copies its query flags. */
+export function wrapModePropagation(original: ApplyQueryFlags): ApplyQueryFlags {
+  return function (this: ScopedQuery, clone: ScopedQuery) {
+    // An override can call a wrapped super method. Copy the final flags once per clone.
+    if (propagating.has(clone)) return original.call(this, clone)
+    propagating.add(clone)
+    try {
       original.call(this, clone)
       copySoftDeletesMode(this, clone)
       clone.tableAlias = this.tableAlias
-    },
-  })
-  Object.defineProperty(prototype, PATCHED, { value: true })
+    } finally {
+      propagating.delete(clone)
+    }
+  }
 }

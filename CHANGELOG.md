@@ -11,6 +11,8 @@
 - Use the current visibility mode for reads and their pagination counts. Refresh the filter
   inside group-limited relations without duplicating it or changing another builder's query.
 - Preserve the caller's query predicates when executing bulk lifecycle writes with receipts.
+- Register Lucid query builder extensions together and reuse inherited wrappers in subclasses.
+- Preserve the caller's limit when force-deleting through a previewed belongs-to query.
 
 ## 0.7.0 - 2026-12-01
 

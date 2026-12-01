@@ -438,6 +438,33 @@ test.group('Builder receipts', (group) => {
     await trx.rollback()
   })
 
+  test('a receipt preserves the caller Knex write method after a count operation', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const karen = await LifecycleUser.create({ username: 'karen-page' })
+    const matt = await LifecycleUser.create({ username: 'matt-murdock' })
+    const trx = await openTransaction(db)
+
+    const update = LifecycleUser.query({ client: trx }).where('id', karen.id)
+    assert.equal(await update.softDelete(), 1)
+    assert.equal(update.knexQuery.toSQL().method, 'update')
+    assert.deepEqual(await update.restore({ receipt: true }), { count: 1, ids: [karen.id] })
+    assert.equal(update.knexQuery.toSQL().method, 'update')
+
+    const deletion = LifecycleUser.query().useTransaction(trx).where('id', matt.id)
+    assert.equal(await deletion.onlyTrashed().forceDelete(), 0)
+    assert.equal(deletion.knexQuery.toSQL().method, 'del')
+    const receipt = await deletion.withTrashed().softDelete({ receipt: true })
+    assert.deepEqual(receipt.ids, [matt.id])
+    assert.equal(deletion.knexQuery.toSQL().method, 'del')
+    assert.exists((await trx.from('users').where('id', matt.id).firstOrFail()).deleted_at)
+
+    await trx.rollback()
+    assert.isNull((await db.from('users').where('id', matt.id).firstOrFail()).deleted_at)
+  })
+
   test('receipts preserve the caller SQL and its installed read filter through every write', async ({
     assert,
   }) => {
