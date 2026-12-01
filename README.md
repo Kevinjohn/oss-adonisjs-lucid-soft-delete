@@ -4,7 +4,7 @@
 [![Node.js 24+](https://img.shields.io/badge/node-%3E%3D24-339933)](package.json)
 [![AdonisJS 7](https://img.shields.io/badge/AdonisJS-7-5a45ff)](https://adonisjs.com)
 
-> Pre-release (`0.6.0`). Installed from GitHub releases; not published to npm.
+> Pre-release (`0.7.0`). Installed from GitHub releases; not published to npm.
 
 A `deleted_at` soft-delete mixin for AdonisJS 7 Lucid models:
 
@@ -37,10 +37,10 @@ lifecycle methods for bulk changes.
 
 Requires Node.js 24+, AdonisJS 7, Lucid 22 and Luxon `^3.4.4`. The optional TypeScript peer
 range is `^5.9.3 || ^6.0.3`. Install `@types/luxon` when using TypeScript
-([0.6.0 release notes](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/tag/v0.6.0)):
+([0.7.0 release notes](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/tag/v0.7.0)):
 
 ```sh
-pnpm add https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/download/v0.6.0/kevinjohn-adonisjs-lucid-soft-delete-0.6.0.tgz luxon
+pnpm add https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/download/v0.7.0/kevinjohn-adonisjs-lucid-soft-delete-0.7.0.tgz luxon
 node ace configure @kevinjohn/adonisjs-lucid-soft-delete
 ```
 
