@@ -7,6 +7,7 @@
  * file that was distributed with this source code.
  */
 
+import { InvalidArgumentsException } from '@adonisjs/core/exceptions'
 import { wrapModePropagation } from './propagation.ts'
 import { wrapSubQueryScope } from './sub_query_scope.ts'
 
@@ -29,7 +30,7 @@ function planWrapper<Method extends object>(
 ): Patch[] {
   const original = prototype[name]
   if (typeof original !== 'function')
-    throw new TypeError(`Expected a query builder method: ${name}`)
+    throw new InvalidArgumentsException(`Expected a query builder method: ${name}`)
   if ((original as WrappedMethod)[WRAPPED_METHOD] === name) return []
 
   const value = wrap(original as Method)

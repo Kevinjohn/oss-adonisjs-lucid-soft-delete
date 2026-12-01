@@ -7,6 +7,7 @@
  * file that was distributed with this source code.
  */
 
+import { InvalidArgumentsException } from '@adonisjs/core/exceptions'
 import { ModelQueryBuilder } from '@adonisjs/lucid/orm'
 import { test } from '@japa/runner'
 import { extendModelQueryBuilder } from '../src/bindings/model_query_builder.ts'
@@ -61,6 +62,7 @@ test.group('Query builder patch', () => {
     state = 'missing'
     assert.throws(
       () => extendModelQueryBuilder(IsolatedBuilder),
+      InvalidArgumentsException,
       'Expected a query builder method: applyWhere'
     )
     assert.deepEqual(Object.getOwnPropertyDescriptors(IsolatedBuilder.prototype), before)
