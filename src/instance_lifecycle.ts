@@ -26,18 +26,43 @@ type DeletionState =
   | { kind: 'unknown_projection' }
   | { kind: 'force_deleted' }
 
-type DeleteIntent = { kind: 'soft' } | { kind: 'force' }
+type DeleteMethod = 'delete' | 'deleteQuietly'
+
+type DeleteIntent =
+  { kind: 'soft'; resetDeletedFlag: boolean } | { kind: 'force'; delegation?: DeleteMethod }
 
 type DeleteOperation =
   { kind: 'physical' } | { kind: 'skip' } | { kind: 'missing' } | { kind: 'soft' }
 
-type DeleteScope = { operation?: { model: LifecycleModel; intent: DeleteIntent } }
+type DeleteScope = {
+  parent?: DeleteScope
+  operation?: { model: LifecycleModel; intent: DeleteIntent }
+}
 
 const deleteScope = new AsyncLocalStorage<DeleteScope>()
 
+function getDeleteIntent(model: LifecycleModel): DeleteIntent | undefined {
+  for (let scope = deleteScope.getStore(); scope; scope = scope.parent) {
+    if (scope.operation?.model === model) return scope.operation.intent
+  }
+}
+
+async function withDeleteIntent(
+  model: LifecycleModel,
+  intent: DeleteIntent,
+  deleteInstance: () => Promise<void>
+): Promise<void> {
+  const scope: DeleteScope = { parent: deleteScope.getStore(), operation: { model, intent } }
+  try {
+    await deleteScope.run(scope, deleteInstance)
+  } finally {
+    // Async work spawned by a hook can outlive the delete call.
+    scope.operation = undefined
+  }
+}
+
 export function isForceDeleting(model: LifecycleModel): boolean {
-  const operation = deleteScope.getStore()?.operation
-  return operation?.model === model && operation.intent.kind === 'force'
+  return getDeleteIntent(model)?.kind === 'force'
 }
 
 export function hasDeletionTime(model: LifecycleModel): boolean {
@@ -57,7 +82,7 @@ function resolveDeletionState(model: LifecycleModel): DeletionState {
 }
 
 /** Restore the previous value only when Lucid did not complete its write. */
-export async function persistDeletedAt(
+async function persistDeletedAt(
   model: LifecycleModel,
   { deletedAt, skipHooks = false }: { deletedAt: DateTime | null; skipHooks?: boolean }
 ): Promise<void> {
@@ -79,6 +104,29 @@ export async function persistDeletedAt(
     }
     throw error
   }
+}
+
+export async function saveSoftDelete(model: LifecycleModel): Promise<void> {
+  await persistDeletedAt(model, { deletedAt: DateTime.local() })
+  const intent = getDeleteIntent(model)
+  if (intent?.kind === 'soft' && !model.$isDeleted) intent.resetDeletedFlag = true
+}
+
+function clearSoftDeletedFlag(model: LifecycleModel): void {
+  const intent = getDeleteIntent(model)
+  if (intent?.kind !== 'soft' || !intent.resetDeletedFlag) return
+  intent.resetDeletedFlag = false
+  model.$isDeleted = false
+}
+
+function installSoftDeleteHook(model: LifecycleModel): void {
+  const Model = model.constructor as typeof BaseModel
+  const hooks = Model.$hooks.all()
+  const afterDelete = hooks.get('after:delete')
+  if (afterDelete?.values().next().value === clearSoftDeletedFlag) return
+
+  // Lucid sets $isDeleted before running afterDelete. Clear it before any application hook.
+  hooks.set('after:delete', new Set([clearSoftDeletedFlag, ...(afterDelete ?? [])]))
 }
 
 async function resolveProjectedDelete(model: LifecycleModel): Promise<DeleteOperation> {
@@ -117,41 +165,57 @@ async function resolveDeleteOperation(
   }
 }
 
-export async function deleteModel(
+async function executeDelete(
   model: LifecycleModel,
   intent: DeleteIntent,
-  skipHooks: boolean,
-  deletePhysically: () => Promise<void>
+  method: DeleteMethod,
+  deleteFromBase: () => Promise<void>
 ): Promise<void> {
-  const scope: DeleteScope = { operation: { model, intent } }
-  try {
-    await deleteScope.run(scope, async () => {
-      const operation = await resolveDeleteOperation(model, intent)
-      switch (operation.kind) {
-        case 'physical':
-          return deletePhysically()
-        case 'missing':
-          model.$isDeleted = true
-          return
-        case 'skip':
-          return
-        case 'soft': {
-          if (skipHooks) {
-            return persistDeletedAt(model, { deletedAt: DateTime.local(), skipHooks: true })
-          }
-
-          // Lucid's physical path marks the instance deleted before it runs afterDelete.
-          const Model = model.constructor as typeof BaseModel
-          await Model.$hooks.runner('before:delete').run(model)
-          await Model.$adapter.delete(model)
-          await Model.$hooks.runner('after:delete').run(model)
-        }
+  const operation = await resolveDeleteOperation(model, intent)
+  switch (operation.kind) {
+    case 'physical':
+      return deleteFromBase()
+    case 'missing':
+      model.$isDeleted = true
+      return
+    case 'skip':
+      return
+    case 'soft':
+      if (method === 'deleteQuietly') {
+        return persistDeletedAt(model, { deletedAt: DateTime.local(), skipHooks: true })
       }
-    })
-  } finally {
-    // Async work spawned by a hook can outlive the delete call.
-    scope.operation = undefined
+
+      installSoftDeleteHook(model)
+      try {
+        await deleteFromBase()
+      } finally {
+        clearSoftDeletedFlag(model)
+      }
   }
+}
+
+export async function deleteModel(
+  model: LifecycleModel,
+  method: DeleteMethod,
+  deleteFromBase: () => Promise<void>
+): Promise<void> {
+  const activeIntent = getDeleteIntent(model)
+  if (activeIntent?.kind === 'force' && activeIntent.delegation === method) {
+    // Consume the matching handoff before entering Lucid so hooks can start their own deletion.
+    activeIntent.delegation = undefined
+    return executeDelete(model, activeIntent, method, deleteFromBase)
+  }
+
+  const intent: DeleteIntent = { kind: 'soft', resetDeletedFlag: false }
+  return withDeleteIntent(model, intent, () => executeDelete(model, intent, method, deleteFromBase))
+}
+
+export async function forceDeleteModel(
+  model: LifecycleModel,
+  method: DeleteMethod,
+  deleteFromModel: () => Promise<void>
+): Promise<void> {
+  return withDeleteIntent(model, { kind: 'force', delegation: method }, deleteFromModel)
 }
 
 export async function restoreModel<T extends LifecycleModel>(

@@ -42,6 +42,14 @@ Preserve public error message wording and punctuation when making style changes.
 upstream credit, per-file copyright notices and license text; inherited header phrasing does
 not justify rewriting legal attribution.
 
+## Instance deletion
+
+Lucid's `BaseModel.delete()` sets `$isDeleted` after the adapter returns and immediately runs the
+`after:delete` hooks. The mixin preserves inherited delete overrides and uses the public hook map
+from `Model.$hooks.all()` to place its scoped state reset before application hooks. The reset is
+armed only after the soft-delete save succeeds. The [instance lifecycle tests](../../tests/instance_lifecycle.spec.ts)
+cover inherited overrides, hook re-entry and force-delete intent.
+
 ## Query implementation
 
 Lucid 22 clones model query builders through `ModelQueryBuilder.clone()` and calls the protected

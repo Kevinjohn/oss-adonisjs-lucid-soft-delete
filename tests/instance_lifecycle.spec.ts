@@ -138,6 +138,41 @@ test.group('Instance lifecycle re-entry and stale projections', (group) => {
     assert.isTrue(stored.trashed)
   })
 
+  test('inspects each model’s active intent through nested calls', async ({ assert }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const rogue = await Character.create({ username: 'Rogue', email: 'rogue@example.test' })
+    const gambit = await Character.create({ username: 'Gambit', email: 'gambit@example.test' })
+    const forceFinished = Promise.withResolvers<void>()
+    const observations: boolean[][] = []
+    let deferredObservation: Promise<boolean[]> | undefined
+    Character.beforeDeletion = async (record) => {
+      if (record === rogue && record.$forceDelete) {
+        await gambit.delete()
+        await rogue.delete()
+        return
+      }
+      observations.push([rogue.$forceDelete, gambit.$forceDelete])
+      if (record === gambit) {
+        deferredObservation = forceFinished.promise.then(() => [
+          rogue.$forceDelete,
+          gambit.$forceDelete,
+        ])
+      }
+    }
+
+    await rogue.forceDelete()
+    forceFinished.resolve()
+
+    assert.deepEqual(observations, [
+      [true, false],
+      [false, false],
+    ])
+    assert.deepEqual(await deferredObservation, [false, false])
+    assert.isTrue(rogue.$isDeleted)
+    assert.isTrue(gambit.trashed)
+  })
+
   test('only reads the database when a projected row was physically deleted', async ({
     assert,
   }) => {
@@ -171,6 +206,110 @@ test.group('Instance lifecycle re-entry and stale projections', (group) => {
       assert.notProperty(record.$attributes, 'deletedAt')
       assert.equal(record.$dirty.username, 'White Vision')
       await assert.rejects(() => record.restore(), errors.E_MODEL_FORCE_DELETED)
+    }
+  })
+})
+
+test.group('Instance lifecycle overrides', () => {
+  class CharacterBase extends BaseModel {
+    calls: string[] = []
+
+    @column({ isPrimary: true })
+    declare id: number
+
+    @column()
+    declare username: string
+
+    @column()
+    declare email: string
+
+    async delete() {
+      this.calls.push('base delete')
+      await super.delete()
+      this.calls.push(`base completion: ${this.$isDeleted}`)
+    }
+
+    async deleteQuietly() {
+      this.calls.push('base delete quietly')
+      await super.deleteQuietly()
+    }
+
+    @afterDelete()
+    static recordDeleteState(record: CharacterBase) {
+      record.calls.push(`inherited afterDelete: ${record.$isDeleted}`)
+    }
+  }
+
+  class Character extends compose(CharacterBase, withSoftDeletes) {
+    static table = 'users'
+    acceptsDeletion = true
+
+    async delete() {
+      // The force intent must survive asynchronous application policy checks.
+      await Promise.resolve()
+      this.calls.push(`app delete: ${this.$forceDelete}`)
+      if (!this.acceptsDeletion) throw new Error('Deletion refused by the application')
+      return super.delete()
+    }
+
+    async deleteQuietly() {
+      await Promise.resolve()
+      this.calls.push(`app delete quietly: ${this.$forceDelete}`)
+      if (!this.acceptsDeletion) throw new Error('Deletion refused by the application')
+      return super.deleteQuietly()
+    }
+  }
+
+  test('runs an inherited delete override and exposes the soft state to its inherited hook', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const flash = await Character.create({ username: 'Flash', email: 'flash@example.test' })
+
+    await flash.delete()
+
+    assert.deepEqual(flash.calls, [
+      'app delete: false',
+      'base delete',
+      'inherited afterDelete: false',
+      'base completion: false',
+    ])
+    assert.isTrue(flash.trashed)
+    assert.isFalse(flash.$isDeleted)
+  })
+
+  test('runs the physical delete overrides before any write', async ({ assert }) => {
+    const db = await createDatabase()
+    await createTables(db)
+
+    for (const [username, operation, expectedCalls] of [
+      [
+        'Robin',
+        'forceDelete',
+        ['app delete: true', 'base delete', 'inherited afterDelete: true', 'base completion: true'],
+      ],
+      ['Batgirl', 'forceDeleteQuietly', ['app delete quietly: true', 'base delete quietly']],
+    ] as const) {
+      const record = await Character.create({
+        username,
+        email: `${username.toLowerCase()}@example.test`,
+      })
+      record.acceptsDeletion = false
+
+      await assert.rejects(() => record[operation](), 'Deletion refused by the application')
+
+      assert.isFalse(record.$forceDelete)
+      assert.isFalse(record.$isDeleted)
+      await Character.findOrFail(record.id)
+      record.calls.length = 0
+      record.acceptsDeletion = true
+
+      await record[operation]()
+
+      assert.deepEqual(record.calls, expectedCalls)
+      assert.isTrue(record.$isDeleted)
+      assert.isNull(await Character.withTrashed().where('id', record.id).first())
     }
   })
 })

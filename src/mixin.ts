@@ -1,4 +1,4 @@
-import { DateTime } from 'luxon'
+import type { DateTime } from 'luxon'
 import type { NormalizeConstructor } from '@adonisjs/core/types/helpers'
 import type { LucidModel, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import type { QueryClientContract } from '@adonisjs/lucid/types/database'
@@ -8,10 +8,11 @@ import { getSoftDeletesMode, setSoftDeletesMode } from './mode.ts'
 import { applyScope } from './scope.ts'
 import {
   deleteModel,
+  forceDeleteModel,
   hasDeletionTime,
   isForceDeleting,
-  persistDeletedAt,
   restoreModel,
+  saveSoftDelete,
 } from './instance_lifecycle.ts'
 import { SOFT_DELETES } from './guard.ts'
 import type { SoftDeletesConstructor } from './types.ts'
@@ -111,13 +112,8 @@ export function withSoftDeletes<T extends NormalizeConstructor<typeof BaseModel>
       action: 'insert' | 'update' | 'delete' | 'refresh',
       client: QueryClientContract
     ): any {
-      /**
-       * Soft Delete
-       */
-      const softDelete = (): Promise<void> =>
-        persistDeletedAt(this, { deletedAt: DateTime.local() })
-
       if (action === 'delete' && !isForceDeleting(this)) {
+        const softDelete = () => saveSoftDelete(this)
         return { del: softDelete, delete: softDelete }
       }
       if (action === 'insert') return super.$getQueryFor(action, client)
@@ -129,11 +125,11 @@ export function withSoftDeletes<T extends NormalizeConstructor<typeof BaseModel>
      * Override default delete method
      */
     async delete(): Promise<void> {
-      return deleteModel(this, { kind: 'soft' }, false, () => super.delete())
+      return deleteModel(this, 'delete', () => super.delete())
     }
 
     async deleteQuietly(): Promise<void> {
-      return deleteModel(this, { kind: 'soft' }, true, () => super.deleteQuietly())
+      return deleteModel(this, 'deleteQuietly', () => super.deleteQuietly())
     }
 
     /**
@@ -154,14 +150,14 @@ export function withSoftDeletes<T extends NormalizeConstructor<typeof BaseModel>
      * Force delete model
      */
     async forceDelete(): Promise<void> {
-      return deleteModel(this, { kind: 'force' }, false, () => super.delete())
+      return forceDeleteModel(this, 'delete', () => this.delete())
     }
 
     /**
      * Force delete model without running model hooks
      */
     async forceDeleteQuietly(): Promise<void> {
-      return deleteModel(this, { kind: 'force' }, true, () => super.deleteQuietly())
+      return forceDeleteModel(this, 'deleteQuietly', () => this.deleteQuietly())
     }
   }
   return ModelWithSoftDeletes as unknown as SoftDeletesConstructor<T>

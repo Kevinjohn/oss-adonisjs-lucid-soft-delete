@@ -6,16 +6,16 @@ As application code using a `withSoftDeletes` model, I want to permanently delet
 **Access:** Application code; application authorization, confirmation and retention policy are host-owned.
 **Entry:** Call `forceDelete()` or `forceDeleteQuietly()` on a persisted active or trashed model instance.
 **Documentation:** [Instance force delete](../../docs/reference/README.md#instance-forcedelete), [quiet force delete](../../docs/reference/README.md#instance-forcedeletequietly).
-**Source:** [Model forceDelete and delete](../../src/mixin.ts).
-**Coverage:** [Lifecycle tests](../../tests/lifecycle.spec.ts), [force-delete behavior](../../tests/model.spec.ts).
+**Source:** [Model force-delete methods](../../src/mixin.ts#L152-L160).
+**Coverage:** [Lifecycle tests](../../tests/lifecycle.spec.ts), [override and nested intent tests](../../tests/instance_lifecycle.spec.ts).
 
 ## Acceptance criteria
 
-- `forceDelete()` stores the prior `$forceDelete` flag, sets it to `true`, calls `delete()`, then restores the prior flag in `finally` even when Lucid throws. `forceDeleteQuietly()` uses the same flag lifecycle and calls `deleteQuietly()` to skip model hooks.
-- The `resolveDeleteOperation()` decision uses the force flag to choose Lucid's physical-delete path for persisted active or trashed instances; the operation is not limited to trashed records.
-- An unsaved instance is refused with `E_MODEL_NOT_PERSISTED` before `resolveDeleteOperation()` checks the force flag to select the physical path.
-- The physical delete follows database constraints. The regular method also runs Lucid delete hooks. The row is removed; related rows follow database rules, not automatic package cascades.
-- A failed operation propagates. If an enclosing caller-owned transaction later rolls back, the database row returns but the retained model instance remains marked deleted; fetch a new instance.
+- `forceDelete()` calls the model's `delete()` override with scoped force intent. `forceDeleteQuietly()` dispatches through the model's `deleteQuietly()` override. The read-only `$forceDelete` getter exposes the intent to application code in that call.
+- When the override delegates to the mixin, the matching method consumes that force handoff. A separate lifecycle call on the same instance uses its own intent. The force scope ends on success or failure.
+- The mixin rejects an unpersisted instance with `E_MODEL_NOT_PERSISTED` before selecting a physical write. Both active and trashed rows can be physically deleted.
+- Lucid runs delete hooks on the regular path. The quiet path skips hooks. The database enforces its configured constraints and cascades.
+- A failure propagates, including a failure from an application override before the write or from `afterDelete` after the row is gone. If a caller-owned transaction rolls back, the database row returns and the retained instance stays marked deleted.
 
 ## User flow
 
@@ -36,16 +36,19 @@ Scope: model method through Lucid physical delete and caller transaction boundar
 
 ```mermaid
 flowchart TD
-    A["forceDelete or forceDeleteQuietly saves previous flag and sets true"] --> B["Call matching delete method and resolveDeleteOperation"] --> C{"Persisted?"}
-    C -->|No| D["Throw E_MODEL_NOT_PERSISTED"] --> F["finally restores previous flag"]
-    C -->|Yes| P{"Which delete method?"}
-    P -->|delete| E["super.delete runs Lucid physical delete with hooks"] --> F
-    P -->|deleteQuietly| Q["super.deleteQuietly runs Lucid physical delete without hooks"] --> F
+    A["forceDeleteModel opens a scoped force handoff"] --> B["Call the model's matching delete override"]
+    B -->|Override refuses| F["Close scope"]
+    B -->|Override returns without delegating| N["Close scope and return"]
+    B -->|Delegates to mixin| C["deleteModel consumes the handoff and checks state"]
+    C -->|Unpersisted| D["Throw E_MODEL_NOT_PERSISTED"] --> F
+    C -->|Persisted| P{"Which delete method?"}
+    P -->|delete| E["Inherited delete runs Lucid physical delete with hooks"] --> F
+    P -->|deleteQuietly| Q["Inherited deleteQuietly runs Lucid physical delete without hooks"] --> F
     F --> G{"Call succeeded?"}
-    G -->|No| H["Propagate error; afterDelete can fail after write"]
+    G -->|No| H["Propagate error"]
     G -->|Yes| I{"Caller transaction rolls back later?"}
     I -->|Yes| J["Database row returns; retained instance remains deleted"]
     I -->|No| K["Row remains removed"]
 ```
 
-**Code references:** [forceDelete, resolveDeleteOperation and $getQueryFor](../../src/mixin.ts), [instance API contract](../../docs/reference/README.md#instance-forcedelete), [lifecycle tests](../../tests/lifecycle.spec.ts).
+**Code references:** [Package entry methods](../../src/mixin.ts#L127-L160), [force scope and handoff](../../src/instance_lifecycle.ts#L197-L219), [state and execution](../../src/instance_lifecycle.ts#L149-L195), [instance API contract](../../docs/reference/README.md#instance-forcedelete).

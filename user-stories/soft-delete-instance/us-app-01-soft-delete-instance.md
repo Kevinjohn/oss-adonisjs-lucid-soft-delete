@@ -6,16 +6,16 @@ As application code using a `withSoftDeletes` model, I want to delete a persiste
 **Access:** Application code. Application authorization is not provided by this package.
 **Entry:** Instance `delete()` or `deleteQuietly()`.
 **Documentation:** [Instance lifecycle methods](../../docs/reference/README.md#instance-lifecycle-methods).
-**Source:** [withSoftDeletes mixin](../../src/mixin.ts).
-**Coverage:** [Model lifecycle tests](../../tests/model.spec.ts), [quiet deletion tests](../../tests/lifecycle.spec.ts).
+**Source:** [Instance delete methods](../../src/mixin.ts#L127-L133).
+**Coverage:** [Model lifecycle tests](../../tests/lifecycle.spec.ts), [hook re-entry and projection tests](../../tests/instance_lifecycle.spec.ts).
 
 ## Acceptance criteria
 
-- On a persisted, active instance, `delete()` and `deleteQuietly()` set `deletedAt` to the current local `DateTime`; the former uses Lucid `save()`, the latter `saveQuietly()`.
-- `delete()` runs Lucid's `beforeDelete` and `afterDelete` hooks around the soft-delete write, and the write itself runs the `beforeUpdate`, `beforeSave`, `afterUpdate` and `afterSave` hooks; `deleteQuietly()` runs none. After a successful soft delete the row remains stored and `deletedAt` is set. The normal `delete()` path resets `$isDeleted` in `finally`; the quiet soft path calls `saveQuietly()` directly.
-- An unsaved instance is rejected with `E_MODEL_NOT_PERSISTED`. A trashed instance without a dirty `deletedAt` is skipped; a physically deleted instance or a force flag delegates to Lucid's physical-delete path, which can reject an already deleted instance.
-- For a fetched projection without `deletedAt`, the mixin reads the mapped column by persisted primary key on the model write client. A stored timestamp skips the write, preserving the timestamp and unrelated dirty attributes. An active row follows the normal or quiet path.
-- A write error propagates. `persistDeletedAt` restores the previous in-memory timestamp only when Lucid has not advanced `$original`; an after-save hook can fail after the write completed.
+- On a persisted, active instance, `delete()` saves a local deletion timestamp through Lucid's normal save path. `deleteQuietly()` sets the same timestamp through `saveQuietly()`.
+- `delete()` runs `beforeDelete`, the update and save hooks, then `afterDelete`. Application `afterDelete` hooks see the saved timestamp while the instance remains restorable. `deleteQuietly()` skips model hooks.
+- An unsaved instance rejects with `E_MODEL_NOT_PERSISTED`. A clean trashed instance skips the write. Lucid rejects an already physically deleted instance.
+- If a fetched model omitted `deletedAt`, the delete reads the mapped column by persisted primary key on the instance write client. A stored timestamp skips the write. A missing row skips the write and marks the instance physically deleted. Both outcomes preserve unrelated dirty attributes.
+- A write or hook failure propagates. The old in-memory timestamp is restored only if Lucid has yet to hydrate the saved originals. An enclosing transaction can still roll back a completed write.
 
 ## User flow
 
@@ -23,12 +23,13 @@ As application code using a `withSoftDeletes` model, I want to delete a persiste
 flowchart TD
     A["Call delete or deleteQuietly"] --> B{"Persisted?"}
     B -->|No| C["Receive E_MODEL_NOT_PERSISTED"]
-    B -->|Yes| D{"Deletion action?"}
-    D -->|Already trashed and unchanged| E["Return without writing"]
-    D -->|Physical| F["Delegate to Lucid physical deletion"]
-    D -->|Soft| G["Write deletedAt; normal call runs hooks, quiet call does not"]
-    G -->|Failure| H["Receive error; post-write hook may fail after persistence"]
-    G -->|Success| I["Ordinary fetches omit row"]
+    B -->|Yes| D{"What is the deletion state?"}
+    D -->|Already known to be physically deleted| F["Receive Lucid's deleted-instance error"]
+    D -->|Trashed and unchanged| E["Return without writing"]
+    D -->|Projected row is now missing| J["Return with the instance marked physically deleted"]
+    D -->|Soft-delete write required| G["Save deletedAt with the selected hook behavior"]
+    G -->|Failure| H["Receive error"]
+    G -->|Success| I["Ordinary fetches omit the row while it remains trashed"]
 ```
 
 ## Code flow
@@ -37,15 +38,18 @@ Scope: instance call through Lucid save; application route and authorization are
 
 ```mermaid
 flowchart TD
-    A["Call delete or deleteQuietly"] --> B["resolveDeleteOperation"] --> C{"Operation?"}
-    C -->|Not persisted| D["Throw E_MODEL_NOT_PERSISTED"]
-    C -->|Physical| E["Delegate to matching Lucid delete method"]
-    C -->|Skip, including stored trashed projection| F["Return without write"]
-    C -->|Soft| G{"Quiet?"}
-    G -->|Yes| H["persistDeletedAt with skipHooks; saveQuietly"] --> I["Return or propagate error"]
-    G -->|No| J["super.delete runs beforeDelete then overridden delete query"] --> K["persistDeletedAt; save with update/save hooks"] --> L["afterDelete"] --> M["finally resets isDeleted"] --> I
-    J -->|Failure| M
-    K -->|Failure| M
+    A["delete or deleteQuietly"] --> B["deleteModel resolves instance state and any projection"]
+    B -->|Unpersisted| D["Throw E_MODEL_NOT_PERSISTED"]
+    B -->|Force-deleted state| E["Delegate to Lucid's deleted-instance guard"]
+    B -->|Trashed and unchanged| F["Return without writing"]
+    B -->|Projected row is missing| M["Set $isDeleted and return"]
+    B -->|Soft| G{"Quiet?"}
+    G -->|Yes| H["persistDeletedAt calls saveQuietly"] --> I["Return or propagate error"]
+    G -->|No| J["Install the first afterDelete handler and call the inherited delete"]
+    J --> K["Lucid beforeDelete and adapter; saveSoftDelete calls save"]
+    K --> L["Normalize $isDeleted before application afterDelete hooks"] --> I
+    J -->|Failure| I
+    K -->|Failure| I
 ```
 
-**Code references:** [resolveDeleteOperation, persistDeletedAt and instance methods](../../src/mixin.ts), `@adonisjs/lucid` 22.4.2 `BaseModel.delete` (before:delete, adapter delete, after:delete), [lifecycle tests](../../tests/lifecycle.spec.ts), [instance API contract](../../docs/reference/README.md#delete).
+**Code references:** [State and projection decisions](../../src/instance_lifecycle.ts#L132-L166), [soft save and hook order](../../src/instance_lifecycle.ts#L109-L130), [execution branches](../../src/instance_lifecycle.ts#L168-L195), [instance API contract](../../docs/reference/README.md#delete).
