@@ -459,10 +459,12 @@ test.group('Builder receipts', (group) => {
     const receipt = await deletion.withTrashed().softDelete({ receipt: true })
     assert.deepEqual(receipt.ids, [matt.id])
     assert.equal(deletion.knexQuery.toSQL().method, 'del')
-    assert.exists((await trx.from('users').where('id', matt.id).firstOrFail()).deleted_at)
+    const updated = await trx.from('users').where('id', matt.id).firstOrFail()
+    assert.exists(updated.deleted_at)
 
     await trx.rollback()
-    assert.isNull((await db.from('users').where('id', matt.id).firstOrFail()).deleted_at)
+    const persisted = await db.from('users').where('id', matt.id).firstOrFail()
+    assert.isNull(persisted.deleted_at)
   })
 
   test('receipts preserve the caller SQL and its installed read filter through every write', async ({

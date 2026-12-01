@@ -147,8 +147,9 @@ test.group('Query builder patch', () => {
     assert.propertyVal(clone, 'tableAlias', 'aliases')
 
     applyScope(query)
+    const rows = await query.exec()
     assert.deepEqual(
-      (await query.exec()).map((user) => user.$attributes.username),
+      rows.map((user) => user.$attributes.username),
       ['karen-page']
     )
     assert.equal(query.whereApplied, 1)
