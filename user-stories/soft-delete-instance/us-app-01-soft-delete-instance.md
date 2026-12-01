@@ -52,4 +52,4 @@ flowchart TD
     K -->|Failure| I
 ```
 
-**Code references:** [State and projection decisions](../../src/instance_lifecycle.ts#L132-L166), [soft save and hook order](../../src/instance_lifecycle.ts#L109-L130), [execution branches](../../src/instance_lifecycle.ts#L168-L195), [instance API contract](../../docs/reference/README.md#delete).
+**Code references:** [State and projection decisions](../../src/instance_lifecycle.ts#L133-L167), [soft save and hook order](../../src/instance_lifecycle.ts#L110-L131), [execution branches](../../src/instance_lifecycle.ts#L169-L196), [instance API contract](../../docs/reference/README.md#delete).

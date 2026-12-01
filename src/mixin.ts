@@ -150,14 +150,14 @@ export function withSoftDeletes<T extends NormalizeConstructor<typeof BaseModel>
      * Force delete model
      */
     async forceDelete(): Promise<void> {
-      return forceDeleteModel(this, 'delete', () => this.delete())
+      return forceDeleteModel(this, () => this.delete())
     }
 
     /**
      * Force delete model without running model hooks
      */
     async forceDeleteQuietly(): Promise<void> {
-      return forceDeleteModel(this, 'deleteQuietly', () => this.deleteQuietly())
+      return forceDeleteModel(this, () => this.deleteQuietly())
     }
   }
   return ModelWithSoftDeletes as unknown as SoftDeletesConstructor<T>

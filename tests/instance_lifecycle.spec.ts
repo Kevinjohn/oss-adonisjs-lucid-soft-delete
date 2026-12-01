@@ -243,13 +243,22 @@ test.group('Instance lifecycle overrides', () => {
   class Character extends compose(CharacterBase, withSoftDeletes) {
     static table = 'users'
     acceptsDeletion = true
+    deleteQuietlyFromOverride = false
+    deletionPolicy?: () => Promise<void>
+    beforeDeletion?: () => Promise<void>
+
+    @beforeDelete()
+    static async runBeforeDeletion(record: Character) {
+      await record.beforeDeletion?.()
+    }
 
     async delete() {
       // The force intent must survive asynchronous application policy checks.
       await Promise.resolve()
       this.calls.push(`app delete: ${this.$forceDelete}`)
       if (!this.acceptsDeletion) throw new Error('Deletion refused by the application')
-      return super.delete()
+      await this.deletionPolicy?.()
+      return this.deleteQuietlyFromOverride ? super.deleteQuietly() : super.delete()
     }
 
     async deleteQuietly() {
@@ -311,5 +320,60 @@ test.group('Instance lifecycle overrides', () => {
       assert.isTrue(record.$isDeleted)
       assert.isNull(await Character.withTrashed().where('id', record.id).first())
     }
+  })
+
+  test('keeps an outer force handoff out of another model’s delete hook', async ({ assert }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const zatanna = await Character.create({ username: 'Zatanna', email: 'zatanna@example.test' })
+    const constantine = await Character.create({
+      username: 'Constantine',
+      email: 'constantine@example.test',
+    })
+    let checkingPolicy = false
+    zatanna.deletionPolicy = async () => {
+      if (checkingPolicy) return
+      checkingPolicy = true
+      await constantine.delete()
+      throw new Error('Physical deletion refused by the application')
+    }
+    const observedIntents: boolean[] = []
+    constantine.beforeDeletion = async () => {
+      observedIntents.push(zatanna.$forceDelete)
+      await zatanna.delete()
+      observedIntents.push(zatanna.$forceDelete)
+    }
+    zatanna.beforeDeletion = async () => {
+      observedIntents.push(zatanna.$forceDelete)
+    }
+
+    await assert.rejects(
+      () => zatanna.forceDelete(),
+      'Physical deletion refused by the application'
+    )
+
+    const stored = await Character.withTrashed().where('id', zatanna.id).first()
+    assert.isNotNull(stored, 'The nested soft delete must leave the row in the database')
+    assert.isTrue(stored?.trashed)
+    assert.isTrue(constantine.trashed)
+    assert.isFalse(zatanna.$isDeleted)
+    assert.isFalse(zatanna.$forceDelete)
+    assert.deepEqual(observedIntents, [true, false, true])
+  })
+
+  test('keeps force intent when the delete override delegates to the quiet base method', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const blade = await Character.create({ username: 'Blade', email: 'blade@example.test' })
+    blade.deleteQuietlyFromOverride = true
+
+    await blade.forceDelete()
+
+    assert.deepEqual(blade.calls, ['app delete: true', 'base delete quietly'])
+    assert.isTrue(blade.$isDeleted)
+    assert.isFalse(blade.$forceDelete)
+    assert.isNull(await Character.withTrashed().where('id', blade.id).first())
   })
 })

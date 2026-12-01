@@ -29,7 +29,8 @@ type DeletionState =
 type DeleteMethod = 'delete' | 'deleteQuietly'
 
 type DeleteIntent =
-  { kind: 'soft'; resetDeletedFlag: boolean } | { kind: 'force'; delegation?: DeleteMethod }
+  | { kind: 'soft'; resetDeletedFlag: boolean }
+  | { kind: 'force'; delegation: 'pending' | 'consumed' }
 
 type DeleteOperation =
   { kind: 'physical' } | { kind: 'skip' } | { kind: 'missing' } | { kind: 'soft' }
@@ -199,10 +200,11 @@ export async function deleteModel(
   method: DeleteMethod,
   deleteFromBase: () => Promise<void>
 ): Promise<void> {
-  const activeIntent = getDeleteIntent(model)
-  if (activeIntent?.kind === 'force' && activeIntent.delegation === method) {
-    // Consume the matching handoff before entering Lucid so hooks can start their own deletion.
-    activeIntent.delegation = undefined
+  const operation = deleteScope.getStore()?.operation
+  const activeIntent = operation?.model === model ? operation.intent : undefined
+  if (activeIntent?.kind === 'force' && activeIntent.delegation === 'pending') {
+    // Consume this scope's handoff before entering Lucid so hooks can start their own deletion.
+    activeIntent.delegation = 'consumed'
     return executeDelete(model, activeIntent, method, deleteFromBase)
   }
 
@@ -212,10 +214,9 @@ export async function deleteModel(
 
 export async function forceDeleteModel(
   model: LifecycleModel,
-  method: DeleteMethod,
   deleteFromModel: () => Promise<void>
 ): Promise<void> {
-  return withDeleteIntent(model, { kind: 'force', delegation: method }, deleteFromModel)
+  return withDeleteIntent(model, { kind: 'force', delegation: 'pending' }, deleteFromModel)
 }
 
 export async function restoreModel<T extends LifecycleModel>(

@@ -12,9 +12,9 @@ As application code using a `withSoftDeletes` model, I want to permanently delet
 ## Acceptance criteria
 
 - `forceDelete()` calls the model's `delete()` override with scoped force intent. `forceDeleteQuietly()` dispatches through the model's `deleteQuietly()` override. The read-only `$forceDelete` getter exposes the intent to application code in that call.
-- When the override delegates to the mixin, the matching method consumes that force handoff. A separate lifecycle call on the same instance uses its own intent. The force scope ends on success or failure.
+- The first mixin delete method reached for the same model in the current force-delete scope consumes that force intent. A hook on another model can inspect the outer intent. A delete the hook starts uses its own scope. The force scope ends on success or failure.
 - The mixin rejects an unpersisted instance with `E_MODEL_NOT_PERSISTED` before selecting a physical write. Both active and trashed rows can be physically deleted.
-- Lucid runs delete hooks on the regular path. The quiet path skips hooks. The database enforces its configured constraints and cascades.
+- The mixin method the override calls controls hooks. Lucid runs delete hooks through `delete()`; `deleteQuietly()` skips them. The database enforces its configured constraints and cascades.
 - A failure propagates, including a failure from an application override before the write or from `afterDelete` after the row is gone. If a caller-owned transaction rolls back, the database row returns and the retained instance stays marked deleted.
 
 ## User flow
@@ -39,9 +39,9 @@ flowchart TD
     A["forceDeleteModel opens a scoped force handoff"] --> B["Call the model's matching delete override"]
     B -->|Override refuses| F["Close scope"]
     B -->|Override returns without delegating| N["Close scope and return"]
-    B -->|Delegates to mixin| C["deleteModel consumes the handoff and checks state"]
+    B -->|Delegates to mixin| C["deleteModel consumes the current scope handoff and checks state"]
     C -->|Unpersisted| D["Throw E_MODEL_NOT_PERSISTED"] --> F
-    C -->|Persisted| P{"Which delete method?"}
+    C -->|Persisted| P{"Which mixin method?"}
     P -->|delete| E["Inherited delete runs Lucid physical delete with hooks"] --> F
     P -->|deleteQuietly| Q["Inherited deleteQuietly runs Lucid physical delete without hooks"] --> F
     F --> G{"Call succeeded?"}
@@ -51,4 +51,4 @@ flowchart TD
     I -->|No| K["Row remains removed"]
 ```
 
-**Code references:** [Package entry methods](../../src/mixin.ts#L127-L160), [force scope and handoff](../../src/instance_lifecycle.ts#L197-L219), [state and execution](../../src/instance_lifecycle.ts#L149-L195), [instance API contract](../../docs/reference/README.md#instance-forcedelete).
+**Code references:** [Package entry methods](../../src/mixin.ts#L127-L160), [force scope and handoff](../../src/instance_lifecycle.ts#L198-L220), [state and execution](../../src/instance_lifecycle.ts#L150-L196), [instance API contract](../../docs/reference/README.md#instance-forcedelete).
