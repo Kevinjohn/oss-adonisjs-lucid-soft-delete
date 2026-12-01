@@ -167,11 +167,13 @@ test.group('Subclass query hooks', (group) => {
     const query = User.query().where('id', other.id).orWhere('id', active.id)
     assert.deepEqual(await rowIds(query), [active.id])
   })
-  test('retains the existing filter when a later hook changes mode', async ({ assert }) => {
-    const { User, active } = await setup((q) => {
+  test('removes the earlier read filter when a later hook chooses with-trashed', async ({
+    assert,
+  }) => {
+    const { User, active, deleted } = await setup((q) => {
       q.withTrashed()
     })
-    assert.deepEqual(await rowIds(User.all()), [active.id])
+    assert.sameMembers(await rowIds(User.all()), [active.id, deleted.id])
   })
   test('clearWhere in a later hook removes the scope along with caller predicates', async ({
     assert,

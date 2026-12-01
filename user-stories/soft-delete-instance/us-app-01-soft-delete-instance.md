@@ -6,7 +6,7 @@ As application code using a `withSoftDeletes` model, I want to delete a persiste
 **Access:** Application code. Application authorization is not provided by this package.
 **Entry:** Instance `delete()` or `deleteQuietly()`.
 **Documentation:** [Instance lifecycle methods](../../docs/reference/README.md#instance-lifecycle-methods).
-**Source:** [Instance delete methods](../../src/mixin.ts#L127-L133).
+**Source:** [Instance delete methods](../../src/mixin.ts#L122-L128).
 **Coverage:** [Model lifecycle tests](../../tests/lifecycle.spec.ts), [hook re-entry and projection tests](../../tests/instance_lifecycle.spec.ts).
 
 ## Acceptance criteria

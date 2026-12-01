@@ -18,14 +18,14 @@ import {
   qualifyColumnReference,
   resolveTableReference,
 } from '../src/table_reference.ts'
-import { addScopeFilter, removeScopeFilter } from '../src/where_stack.ts'
+import { addScopeFilter, groupCallerPredicates } from '../src/where_stack.ts'
 
 test.group('scope modules', (group) => {
   group.setup(() => {
     installModePropagation(ModelQueryBuilder)
   })
 
-  test('mode: defaults to default and is mirrored onto the Knex builder', ({ assert }) => {
+  test('mode: defaults to default and uses the Knex builder when present', ({ assert }) => {
     const knexQuery = {}
     const query = { knexQuery }
     assert.equal(getSoftDeletesMode(query), 'default')
@@ -34,6 +34,15 @@ test.group('scope modules', (group) => {
     assert.equal(getSoftDeletesMode(knexQuery), 'only')
     assert.equal((knexQuery as Record<string, unknown>)[SOFT_DELETES_MODE], 'only')
     assert.equal(getSoftDeletesMode(setSoftDeletesMode({}, 'with')), 'with')
+  })
+
+  test('mode: reads a direct Knex mode change through its Lucid wrapper', ({ assert }) => {
+    const knexQuery = {}
+    const query = { knexQuery }
+    setSoftDeletesMode(query, 'only')
+    setSoftDeletesMode(knexQuery, 'with')
+
+    assert.equal(getSoftDeletesMode(query), 'with')
   })
 
   test('table reference: reads an alias from a string, an object, or neither', ({ assert }) => {
@@ -185,15 +194,10 @@ test.group('scope modules', (group) => {
     assert.match(twice, /is not null/)
     assert.match(twice, /where \(.*username.*or.*username.*\) and/)
 
-    removeScopeFilter(query)
+    groupCallerPredicates(query)
     const removed = query.toQuery()
     assert.notMatch(removed, /deleted_at/)
     assert.match(removed, /where \(.*username.*or.*username.*\)/)
-
-    const untouched = RelationUser.query().where('username', 'c')
-    const before = untouched.toQuery()
-    removeScopeFilter(untouched)
-    assert.equal(untouched.toQuery(), before)
   })
 
   test('propagation: patches applyQueryFlags once and copies mode and alias to clones', async ({

@@ -10,34 +10,23 @@
 import type { LucidModel, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import type { RawBuilderContract } from '@adonisjs/lucid/types/querybuilder'
 import { E_MODEL_SOFT_DELETE } from './errors.ts'
-import { getSoftDeletesMode } from './mode.ts'
+import { getSoftDeletesMode, type SoftDeletesMode } from './mode.ts'
 import {
   parseTableAlias,
   qualifyColumnReference,
   resolveTableReference,
 } from './table_reference.ts'
-import { addScopeFilter, removeScopeFilter } from './where_stack.ts'
+import { hasReadScope, regroupPredicateStack, setReadScope, type ReadScope } from './where_stack.ts'
 
-type FilterableQuery = {
-  whereNull(column: string | RawBuilderContract | KnexRawReference): unknown
-  whereNotNull(column: string | RawBuilderContract | KnexRawReference): unknown
-}
-
-type KnexRawReference = { toSQL(): unknown }
-
-type KnexBuilderLike = {
+type Query = ModelQueryBuilderContract<LucidModel>
+type KnexBuilder = Query['knexQuery'] & {
   _single?: { table?: unknown }
   _statements?: { grouping?: string; value?: unknown }[]
-  client: { raw(sql: string): KnexRawReference }
-  queryContext(): unknown
+  whereNull(reference: ReturnType<RawBuilderContract['toKnex']>): void
+  whereNotNull(reference: ReturnType<RawBuilderContract['toKnex']>): void
 }
 
-type GroupLimit = {
-  /** Lucid's inner `row_number()` builder; the mode and the filter live here. */
-  inner: object
-  /** Alias of the relation table inside that builder, when one was given. */
-  alias: string | undefined
-}
+const scopedGroupLimits = new WeakMap<object, { source: KnexBuilder; mode: SoftDeletesMode }>()
 
 /**
  * Detect Lucid's group-limit path for has-many, many-to-many and has-many-through relations. Lucid
@@ -45,15 +34,15 @@ type GroupLimit = {
  * builder whose table is the inner Knex builder. The inner projection carries the window counter;
  * inspect that structure without rendering the query or reading bound data as SQL.
  */
-function resolveGroupLimit(query: ModelQueryBuilderContract<LucidModel>): GroupLimit | undefined {
-  const inner = (query.knexQuery as unknown as KnexBuilderLike)._single?.table
+function resolveGroupLimit(query: Query): KnexBuilder | undefined {
+  const inner = (query.knexQuery as KnexBuilder)._single?.table
   if (
     !inner ||
     typeof inner !== 'object' ||
-    typeof (inner as KnexBuilderLike).queryContext !== 'function'
+    typeof (inner as KnexBuilder).queryContext !== 'function'
   )
     return undefined
-  const hasCounter = (inner as KnexBuilderLike)._statements?.some(
+  const hasCounter = (inner as KnexBuilder)._statements?.some(
     (statement) =>
       statement.grouping === 'columns' &&
       Array.isArray(statement.value) &&
@@ -64,55 +53,68 @@ function resolveGroupLimit(query: ModelQueryBuilderContract<LucidModel>): GroupL
       )
   )
   if (!hasCounter) return undefined
-  return { inner, alias: parseTableAlias((inner as KnexBuilderLike)._single?.table) }
+  return inner as KnexBuilder
 }
 
+/** @throws E_MODEL_SOFT_DELETE if the model has no mapped deletion column. */
 function requireDeletedAtColumnName(query: ModelQueryBuilderContract<LucidModel>): string {
   const column = query.model.$getColumn('deletedAt')?.columnName
   if (!column) throw new E_MODEL_SOFT_DELETE(query.model.name)
   return column
 }
 
-export function applyScope(query: ModelQueryBuilderContract<LucidModel>): void {
-  const groupLimit = resolveGroupLimit(query)
-  const mode = getSoftDeletesMode(groupLimit?.inner ?? query)
-  if (mode === 'with') return removeScopeFilter(query)
-
+function resolveReadScope(query: Query, mode: SoftDeletesMode, inner?: KnexBuilder): ReadScope {
+  if (mode === 'with') return { kind: 'with' }
   const column = requireDeletedAtColumnName(query)
+  const alias = parseTableAlias(inner?._single?.table)
   const reference = qualifyColumnReference(query, {
     column,
-    tableReference: groupLimit?.alias ?? resolveTableReference(query),
-    isLiteralAlias: groupLimit?.alias !== undefined,
-    queryContext: groupLimit ? (groupLimit.inner as KnexBuilderLike).queryContext() : undefined,
+    tableReference: alias ?? resolveTableReference(query),
+    isLiteralAlias: alias !== undefined,
+    queryContext: inner?.queryContext(),
   })
-  const filter = mode === 'only' ? 'whereNotNull' : 'whereNull'
+  return { kind: 'filtered', filter: mode === 'only' ? 'whereNotNull' : 'whereNull', reference }
+}
 
-  if (groupLimit && filter in groupLimit.inner) {
-    const innerReference =
-      typeof reference === 'string'
-        ? reference
-        : reference.toKnex(
-            (groupLimit.inner as KnexBuilderLike).client as Parameters<
-              RawBuilderContract['toKnex']
-            >[0]
-          )
-    ;(groupLimit.inner as FilterableQuery)[filter](innerReference)
-    return
+function applyGroupLimitScope(query: Query, inner: KnexBuilder): void {
+  const previous = scopedGroupLimits.get(inner)
+  const source = previous?.source ?? inner
+  const mode = getSoftDeletesMode(query, source)
+  if (previous?.mode === mode) return
+
+  // Knex clones share the inner table. Build a scoped copy from Lucid's original so another
+  // wrapper's mode can never change this query or erase a caller predicate.
+  const scoped = source.clone() as KnexBuilder
+  const scope = resolveReadScope(query, mode, source)
+  if (scope.kind === 'filtered') {
+    const { reference } = scope
+    if (typeof reference === 'string') scoped[scope.filter](reference)
+    else scoped[scope.filter](reference.toKnex(source.client))
   }
+  scopedGroupLimits.set(scoped, { source, mode })
+  query.knexQuery.from(scoped)
+}
 
-  addScopeFilter(query, filter, reference)
+export function applyScope(query: Query): void {
+  const inner = resolveGroupLimit(query)
+  if (inner) return applyGroupLimitScope(query, inner)
+  applySubQueryScope(query)
 }
 
 /**
- * Scope a relation sub-query (`withCount`, `withAggregate`, `has`, `whereHas`, `doesntHave`,
- * `loadCount`, `loadAggregate`). Lucid never runs fetch hooks for these, and they have no
- * group-limit path. Reading SQL from a clone would recurse through the same hook, so the
- * group-limit detection is skipped here on purpose.
+ * Apply the current mode to the Lucid where stack. Relation subqueries use this directly
+ * because Lucid renders them without running fetch hooks.
  */
-export function applySubQueryScope(query: ModelQueryBuilderContract<LucidModel>): void {
-  const mode = getSoftDeletesMode(query)
-  if (mode === 'with') return removeScopeFilter(query)
+export function applySubQueryScope(query: Query): void {
+  setReadScope(query, resolveReadScope(query, getSoftDeletesMode(query)))
+}
 
-  const reference = qualifyColumnReference(query, { column: requireDeletedAtColumnName(query) })
-  addScopeFilter(query, mode === 'only' ? 'whereNotNull' : 'whereNull', reference)
+/** Apply an installed read scope again using the live mode, or preserve the caller groups. */
+export function reapplyScopeFilter(query: Query): void {
+  const table = (query.knexQuery as KnexBuilder)._single?.table
+  if (table && typeof table === 'object' && scopedGroupLimits.has(table)) {
+    applyGroupLimitScope(query, table as KnexBuilder)
+  }
+  if (hasReadScope(query)) return applySubQueryScope(query)
+  regroupPredicateStack(query)
 }
