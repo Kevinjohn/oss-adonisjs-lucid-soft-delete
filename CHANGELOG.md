@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-01
+
+### Changed
+
+- Update the runnable Starter Examples and cookbook links to v0.19.0.
+
 ## 0.6.0 - 2026-11-30
 
 ### Changed
