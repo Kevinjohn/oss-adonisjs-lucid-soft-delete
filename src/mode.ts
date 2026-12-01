@@ -15,7 +15,7 @@ export type ScopedQuery = {
 }
 
 type ModeSelection =
-  { kind: 'explicit'; mode: SoftDeletesMode } | { kind: 'inherited'; query: object }
+  { kind: 'explicit' | 'copied'; mode: SoftDeletesMode } | { kind: 'inherited'; query: object }
 
 const SOFT_DELETES_MODE = Symbol.for('@kevinjohn/adonisjs-lucid-soft-delete/mode')
 type ModeOwner = { [SOFT_DELETES_MODE]?: ModeSelection }
@@ -32,9 +32,14 @@ export function setSoftDeletesMode<Query extends object>(
   return query
 }
 
-/** Lucid executes the count after the main fetch hooks, which can still change its source mode. */
+/**
+ * Lucid clones the page query before running the hooks. The count follows the page's live mode
+ * unless a hook selected a mode directly on the count.
+ */
 export function inheritSoftDeletesMode(query: object, source: object): void {
-  modeOwner(query)[SOFT_DELETES_MODE] = { kind: 'inherited', query: source }
+  const owner = modeOwner(query)
+  if (owner[SOFT_DELETES_MODE]?.kind === 'explicit') return
+  owner[SOFT_DELETES_MODE] = { kind: 'inherited', query: source }
 }
 
 function readMode(query: object): SoftDeletesMode | undefined {
@@ -48,5 +53,7 @@ export function getSoftDeletesMode(query: object, fallback?: object): SoftDelete
 }
 
 export function copySoftDeletesMode(query: object, clone: object): void {
-  modeOwner(clone)[SOFT_DELETES_MODE] = modeOwner(query)[SOFT_DELETES_MODE]
+  const selection = modeOwner(query)[SOFT_DELETES_MODE]
+  modeOwner(clone)[SOFT_DELETES_MODE] =
+    selection?.kind === 'explicit' ? { kind: 'copied', mode: selection.mode } : selection
 }

@@ -156,12 +156,14 @@ test.group('Subclass query hooks', (group) => {
     const trashed = await User.create({ username: 'matt-murdock' })
     await trashed.delete()
 
-    const page = await User.query().where('id', trashed.id).paginate(1, 10)
-    assert.equal(page.total, 1)
-    assert.deepEqual(
-      page.all().map((user) => user.id),
-      [trashed.id]
-    )
+    for (const query of [User.query().where('id', trashed.id), User.withTrashed()]) {
+      const page = await query.paginate(1, 10)
+      assert.equal(page.total, 1)
+      assert.deepEqual(
+        page.all().map((user) => user.id),
+        [trashed.id]
+      )
+    }
   })
 
   test('preserves a count hook mode override when the fetch changes its mode', async ({
@@ -178,6 +180,43 @@ test.group('Subclass query hooks', (group) => {
     await trashed.delete()
 
     const page = await User.query().paginate(1, 10)
+    assert.equal(page.total, 2)
+    assert.deepEqual(
+      page.all().map((user) => user.id),
+      [trashed.id]
+    )
+  })
+
+  test('preserves a count mode selected by a hook on the composed superclass', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+
+    class CountParent extends BaseModel {
+      @beforePaginate()
+      static includeTrashedInCount([count]: [
+        ModelQueryBuilderContract<typeof SoftDeleteModel>,
+        ModelQueryBuilderContract<typeof SoftDeleteModel>,
+      ]) {
+        count.withTrashed()
+      }
+    }
+    class User extends compose(CountParent, withSoftDeletes) {
+      static table = 'users'
+      @column({ isPrimary: true }) declare id: number
+      @column() declare username: string
+      @beforeFetch()
+      static fetchOnlyTrashed(query: ModelQueryBuilderContract<typeof User>) {
+        query.onlyTrashed()
+      }
+    }
+
+    await User.create({ username: 'jennifer-walters' })
+    const trashed = await User.create({ username: 'matt-murdock' })
+    await trashed.delete()
+
+    const page = await User.withTrashed().paginate(1, 10)
     assert.equal(page.total, 2)
     assert.deepEqual(
       page.all().map((user) => user.id),
