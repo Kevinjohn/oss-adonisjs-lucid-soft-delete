@@ -146,7 +146,9 @@ export function groupCallerPredicates(query: Query): void {
 export function regroupPredicateStack(query: Query, readScope?: () => ReadScope): void {
   const grouped = query as unknown as GroupedQuery
   const nodes = grouped.whereStack.flat()
-  const state = nodes.map((node) => node[SCOPE_NODE]).find((node) => node && node.kind !== 'replay')
+  const state = nodes
+    .map((node) => node[SCOPE_NODE])
+    .find((node): node is InstalledScope => node !== undefined && node.kind !== 'replay')
   if (state) {
     setScopeNode(query, state, state.kind === 'read' ? readScope?.() : undefined)
     return
