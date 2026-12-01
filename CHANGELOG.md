@@ -8,7 +8,7 @@
   projected row has already been physically deleted.
 - Scope force-delete intent to each call. The `$forceDelete` hook getter is now read-only. Use
   `forceDelete()` or `forceDeleteQuietly()` to physically delete a model.
-- Use the current visibility mode when replaying an installed read filter. Refresh the filter
+- Use the current visibility mode for reads and their pagination counts. Refresh the filter
   inside group-limited relations without duplicating it or changing another builder's query.
 - Preserve the caller's query predicates when executing bulk lifecycle writes with receipts.
 

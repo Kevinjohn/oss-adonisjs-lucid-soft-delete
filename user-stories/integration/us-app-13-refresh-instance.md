@@ -41,4 +41,4 @@ flowchart TD
     G -->|Found| I["fill with fetched attributes and hydrate originals"] --> D
 ```
 
-**Code references:** [query override](../../src/mixin.ts#L106), [beforeFind](../../src/mixin.ts#L41), [applyScope](../../src/scope.ts#L98), [Lucid refresh contract](../../docs/reference/scope-contract.md#model-fetches-and-builder-lifecycle), [refresh tests](../../tests/scope.spec.ts#L426).
+**Code references:** [query override](../../src/mixin.ts#L106), [beforeFind](../../src/mixin.ts#L41), [applyScope](../../src/scope.ts#L99), [Lucid refresh contract](../../docs/reference/scope-contract.md#model-fetches-and-builder-lifecycle), [refresh tests](../../tests/scope.spec.ts#L426).

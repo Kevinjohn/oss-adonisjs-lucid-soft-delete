@@ -18,7 +18,7 @@ type ScopePredicate = {
 }
 export type ReadScope = { kind: 'with' } | ({ kind: 'filtered' } & ScopePredicate)
 type InstalledScope =
-  { kind: 'read'; predicate?: ScopePredicate } | { kind: 'write'; predicate: ScopePredicate }
+  { kind: 'read'; installed: ReadScope } | { kind: 'write'; predicate: ScopePredicate }
 type ScopeNode = { kind: 'replay'; groups: WhereNode[][] } | InstalledScope
 type WhereNode = { method: string; args: unknown[]; [SCOPE_NODE]?: ScopeNode }
 type Query = ModelQueryBuilderContract<LucidModel>
@@ -108,12 +108,15 @@ function rebuildStack(grouped: GroupedQuery, groups: WhereNode[][]): void {
  * Lucid's `applyWhere()` empties `whereStack` when it holds several groups, which would drop the
  * caller's predicates when a builder runs twice. A filter from an earlier run is replaced.
  */
-function setScopeNode(query: Query, state: InstalledScope): void {
+function setScopeNode(query: Query, state: InstalledScope, liveReadScope?: ReadScope): void {
   const grouped = query as unknown as GroupedQuery
   rebuildStack(grouped, collectGroups(grouped))
-  const { predicate } = state
-  if (predicate) {
-    query[predicate.filter](predicate.reference)
+  const scope: ReadScope =
+    state.kind === 'read'
+      ? (liveReadScope ?? state.installed)
+      : { kind: 'filtered', ...state.predicate }
+  if (scope.kind === 'filtered') {
+    query[scope.filter](scope.reference)
     grouped.whereStack[0].at(-1)![SCOPE_NODE] = state
     return
   }
@@ -122,7 +125,7 @@ function setScopeNode(query: Query, state: InstalledScope): void {
 }
 
 export function setReadScope(query: Query, scope: ReadScope): void {
-  setScopeNode(query, { kind: 'read', predicate: scope.kind === 'filtered' ? scope : undefined })
+  setScopeNode(query, { kind: 'read', installed: scope })
 }
 
 export function addScopeFilter(
@@ -133,25 +136,19 @@ export function addScopeFilter(
   setScopeNode(query, { kind: 'write', predicate: { filter, reference } })
 }
 
-export function hasReadScope(query: Query): boolean {
-  return (query as unknown as GroupedQuery).whereStack.some((collection) =>
-    collection.some((node) => node[SCOPE_NODE]?.kind === 'read')
-  )
-}
-
 /** Group caller predicates so relation constraints survive Lucid draining the where stack. */
 export function groupCallerPredicates(query: Query): void {
   const grouped = query as unknown as GroupedQuery
   rebuildStack(grouped, collectGroups(grouped))
 }
 
-/** Regroup any newly appended predicates and preserve the write's own filter. */
-export function regroupPredicateStack(query: Query): void {
+/** Regroup appended predicates. A read may substitute its live scope for the installed scope. */
+export function regroupPredicateStack(query: Query, readScope?: () => ReadScope): void {
   const grouped = query as unknown as GroupedQuery
   const nodes = grouped.whereStack.flat()
-  const state = nodes.find((node) => node[SCOPE_NODE]?.kind === 'write')?.[SCOPE_NODE]
-  if (state?.kind === 'write') {
-    setScopeNode(query, state)
+  const state = nodes.map((node) => node[SCOPE_NODE]).find((node) => node && node.kind !== 'replay')
+  if (state) {
+    setScopeNode(query, state, state.kind === 'read' ? readScope?.() : undefined)
     return
   }
   if (grouped.whereStack.length > 1 || nodes.some((node) => node[SCOPE_NODE]?.kind === 'replay')) {

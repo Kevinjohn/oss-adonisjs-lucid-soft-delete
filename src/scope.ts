@@ -16,10 +16,11 @@ import {
   qualifyColumnReference,
   resolveTableReference,
 } from './table_reference.ts'
-import { hasReadScope, regroupPredicateStack, setReadScope, type ReadScope } from './where_stack.ts'
+import { regroupPredicateStack, setReadScope, type ReadScope } from './where_stack.ts'
 
 type Query = ModelQueryBuilderContract<LucidModel>
 type KnexBuilder = Query['knexQuery'] & {
+  _method?: string
   _single?: { table?: unknown }
   _statements?: { grouping?: string; value?: unknown }[]
   whereNull(reference: ReturnType<RawBuilderContract['toKnex']>): void
@@ -111,10 +112,12 @@ export function applySubQueryScope(query: Query): void {
 
 /** Apply an installed read scope again using the live mode, or preserve the caller groups. */
 export function reapplyScopeFilter(query: Query): void {
-  const table = (query.knexQuery as KnexBuilder)._single?.table
+  const knex = query.knexQuery as KnexBuilder
+  // Lucid uses Knex's update method for increments and decrements as well.
+  if (knex._method === 'del' || knex._method === 'update') return regroupPredicateStack(query)
+  const table = knex._single?.table
   if (table && typeof table === 'object' && scopedGroupLimits.has(table)) {
     applyGroupLimitScope(query, table as KnexBuilder)
   }
-  if (hasReadScope(query)) return applySubQueryScope(query)
-  regroupPredicateStack(query)
+  regroupPredicateStack(query, () => resolveReadScope(query, getSoftDeletesMode(query)))
 }

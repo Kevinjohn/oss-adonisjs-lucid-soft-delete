@@ -97,7 +97,10 @@ The `applyWhere()` wrapper installs relation subquery scope after Lucid prepares
 constraints. Other non-child builders replay an installed read scope using the current mode,
 including any changes made by later hooks or to a reused builder. In `withTrashed()` mode the
 where stack retains a read scope marker without a SQL predicate. `clearWhere()` removes the
-marker. Fetch and paginate hooks call `applyScope()` to install the read scope.
+marker. Ordinary Lucid updates and physical deletes keep the scope installed by the fetch hook.
+SQL previews use the current read mode and leave that stored scope intact. The paginate count
+inherits the main query’s mode when executed, after `beforeFetch` runs. A mode set directly
+on the count builder in `beforePaginate` takes precedence.
 
 Builder `softDelete()` writes the mapped column with `DateTime.local()` formatted using the
 query client's dialect date-time format. Like builder `restore()`, it bypasses custom column

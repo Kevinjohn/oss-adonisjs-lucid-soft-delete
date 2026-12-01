@@ -121,6 +121,63 @@ test.group('Scope bypasses', (group) => {
     )
   })
 
+  test('physical delete retains the previous fetch predicate after a mode change', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const { User } = createModels()
+    const active = await User.create({ username: 'diana-prince' })
+    const trashed = await User.create({ username: 'barbara-gordon' })
+    await trashed.delete()
+    const query = User.query().where('id', active.id).orWhere('id', trashed.id)
+
+    const fetched = await query
+    assert.deepEqual(
+      fetched.map((user) => user.id),
+      [active.id]
+    )
+    await query.withTrashed().delete()
+    const remaining = await db.from('users').select('id')
+    assert.deepEqual(remaining, [{ id: trashed.id }])
+  })
+
+  for (const [operation, expected] of [
+    ['update', 8],
+    ['increment', 9],
+    ['decrement', 5],
+  ] as const) {
+    test(`${operation} retains the previous fetch predicate after a read preview`, async ({
+      assert,
+    }) => {
+      const db = await createDatabase()
+      await createTables(db)
+      const { User } = createModels()
+      const active = await User.create({ username: 'diana-prince', companyId: 7 })
+      const trashed = await User.create({ username: 'barbara-gordon', companyId: 7 })
+      await trashed.delete()
+      const query = User.query().whereIn('id', [active.id, trashed.id])
+
+      const fetched = await query
+      assert.deepEqual(
+        fetched.map((user) => user.id),
+        [active.id]
+      )
+      assert.notInclude(query.withTrashed().toQuery(), 'deleted_at')
+      if (operation === 'update') {
+        await query.update({ companyId: 8 })
+      } else {
+        await query[operation]('companyId', 2)
+      }
+
+      const rows = await db.from('users').select('id', 'company_id').orderBy('id')
+      assert.deepEqual(rows, [
+        { id: active.id, company_id: expected },
+        { id: trashed.id, company_id: 7 },
+      ])
+    })
+  }
+
   test('onlyTrashed delete remains physical and unscoped; pojo and previews stay unscoped', async ({
     assert,
   }) => {

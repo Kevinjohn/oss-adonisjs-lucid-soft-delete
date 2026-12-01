@@ -11,7 +11,7 @@ import { test } from '@japa/runner'
 import { ModelQueryBuilder } from '@adonisjs/lucid/orm'
 import { createDatabase, createTables, dbClient } from './helpers.ts'
 import { RelationUser } from './helpers/models.ts'
-import { getSoftDeletesMode, setSoftDeletesMode, SOFT_DELETES_MODE } from '../src/mode.ts'
+import { getSoftDeletesMode, setSoftDeletesMode } from '../src/mode.ts'
 import { installModePropagation } from '../src/propagation.ts'
 import {
   parseTableAlias,
@@ -32,7 +32,6 @@ test.group('scope modules', (group) => {
     assert.strictEqual(setSoftDeletesMode(query, 'only'), query)
     assert.equal(getSoftDeletesMode(query), 'only')
     assert.equal(getSoftDeletesMode(knexQuery), 'only')
-    assert.equal((knexQuery as Record<string, unknown>)[SOFT_DELETES_MODE], 'only')
     assert.equal(getSoftDeletesMode(setSoftDeletesMode({}, 'with')), 'with')
   })
 

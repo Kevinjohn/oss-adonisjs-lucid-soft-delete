@@ -4,7 +4,7 @@ import type { LucidModel, ModelQueryBuilderContract } from '@adonisjs/lucid/type
 import type { QueryClientContract } from '@adonisjs/lucid/types/database'
 import { column, beforeFind, beforeFetch, beforePaginate } from '@adonisjs/lucid/orm'
 import type { BaseModel } from '@adonisjs/lucid/orm'
-import { getSoftDeletesMode, setSoftDeletesMode } from './mode.ts'
+import { inheritSoftDeletesMode, setSoftDeletesMode } from './mode.ts'
 import { applyScope } from './scope.ts'
 import {
   deleteModel,
@@ -51,7 +51,7 @@ export function withSoftDeletes<T extends NormalizeConstructor<typeof BaseModel>
       ModelQueryBuilderContract<Model, InstanceType<Model>>,
       ModelQueryBuilderContract<Model, InstanceType<Model>>,
     ]): void {
-      setSoftDeletesMode(countQuery, getSoftDeletesMode(query))
+      inheritSoftDeletesMode(countQuery, query)
       this.ignoreDeleted(countQuery)
     }
 
