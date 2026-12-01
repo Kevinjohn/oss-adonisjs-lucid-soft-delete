@@ -97,6 +97,34 @@ test.group('Query builder patch', () => {
     assert.property(IsolatedBuilder.prototype, 'forceDelete')
   })
 
+  test('a failure defining the second wrapper rolls back the first wrapper', ({ assert }) => {
+    class IsolatedBuilder extends Builder {
+      override applyWhere() {}
+    }
+
+    const setupError = new Error('Cannot define applyWhere')
+    let fail = true
+    const target = IsolatedBuilder.prototype
+    const builder = {
+      prototype: new Proxy(target, {
+        defineProperty(prototype, name, descriptor) {
+          if (fail && name === 'applyWhere') throw setupError
+          return Reflect.defineProperty(prototype, name, descriptor)
+        },
+      }),
+      macro: Builder.macro,
+    }
+    const before = Object.getOwnPropertyDescriptors(target)
+
+    assert.throws(() => extendModelQueryBuilder(builder), setupError.message)
+    assert.deepEqual(Object.getOwnPropertyDescriptors(target), before)
+
+    fail = false
+    extendModelQueryBuilder(builder)
+    assert.notStrictEqual(target.applyWhere, before.applyWhere.value)
+    assert.property(target, 'forceDelete')
+  })
+
   test('subclass overrides retain their behavior and preserve mode, aliases and read scope', async ({
     assert,
   }) => {

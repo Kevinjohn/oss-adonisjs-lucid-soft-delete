@@ -62,17 +62,21 @@ export function installQueryBuilderPatch(builder: Builder, macros: Record<string
   const attempted: Patch[] = []
   try {
     for (const patch of patches) {
-      attempted.push(patch)
       const { name, value, previous } = patch
-      if (patch.kind === 'macro') builder.macro(name, value)
-      else {
-        Object.defineProperty(prototype, name, {
-          configurable: previous?.configurable ?? true,
-          enumerable: previous?.enumerable ?? false,
-          writable: previous?.writable ?? true,
-          value,
-        })
+      if (patch.kind === 'macro') {
+        // A macro can assign its property and then throw.
+        attempted.push(patch)
+        builder.macro(name, value)
+        continue
       }
+
+      Object.defineProperty(prototype, name, {
+        configurable: previous?.configurable ?? true,
+        enumerable: previous?.enumerable ?? false,
+        writable: previous?.writable ?? true,
+        value,
+      })
+      attempted.push(patch)
     }
   } catch (error) {
     for (const { name, previous } of attempted.reverse()) {
