@@ -652,4 +652,40 @@ test.group('Read scope', (group) => {
     )
     assert.equal((query.toQuery().match(/deleted_at/g) ?? []).length, 1)
   })
+
+  test('replays the live mode after a fetch when SQL previews and pojo reads skip hooks', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const active = await createUser('kamala-khan')
+    const trashed = await createUser('carol-danvers', { trashed: true })
+    await createUser('jessica-drew')
+    const query = User.query().where('id', active.id).orWhere('id', trashed.id).orderBy('id')
+    await query
+
+    const only = query.clone().onlyTrashed()
+    assert.match(only.toQuery(), /deleted_at. is not null/i)
+    assert.match(query.toQuery(), /deleted_at. is null/i)
+    const onlyRows = await only.pojo<{ id: number }>()
+    assert.deepEqual(
+      onlyRows.map((row) => row.id),
+      [trashed.id]
+    )
+
+    query.withTrashed()
+    assert.notInclude(query.toQuery(), 'deleted_at')
+    const allRows = await query.pojo<{ id: number }>()
+    assert.deepEqual(
+      allRows.map((row) => row.id),
+      [active.id, trashed.id]
+    )
+
+    query.onlyTrashed()
+    const trashedRows = await query
+    assert.deepEqual(
+      trashedRows.map((row) => row.id),
+      [trashed.id]
+    )
+  })
 })

@@ -113,11 +113,12 @@ export function extendModelQueryBuilder(builder: any) {
       if (receipt) assertReceiptSupported(this)
       else assertSupportedRowWindow(this)
       const column = this.model.$getColumn('deletedAt')!.columnName
-      addScopeFilter(this, 'whereNotNull', qualifyColumnReference(this, { column }))
-      const write = (target: ModelQueryBuilderContract<LucidModel>) =>
-        target.update({ [column]: null })
-      if (!receipt) return countAffectedRows(await write(this))
-      return executeWithReceipt(this, write)
+      const target = receipt ? this.clone() : this
+      addScopeFilter(target, 'whereNotNull', qualifyColumnReference(target, { column }))
+      const write = (query: ModelQueryBuilderContract<LucidModel>) =>
+        query.update({ [column]: null })
+      if (!receipt) return countAffectedRows(await write(target))
+      return executeWithReceipt(target, write)
     }
   )
 
@@ -131,12 +132,13 @@ export function extendModelQueryBuilder(builder: any) {
       const column = this.model.$getColumn('deletedAt')!.columnName
       if (getSoftDeletesMode(this) === 'only')
         return receipt ? { count: 0, ids: [], deletedAt: null } : 0
-      addScopeFilter(this, 'whereNull', qualifyColumnReference(this, { column }))
+      const target = receipt ? this.clone() : this
+      addScopeFilter(target, 'whereNull', qualifyColumnReference(target, { column }))
       const deletedAt = readDeletionTimestamp(this)
       const values = { [column]: deletedAt.toFormat(this.client.dialect.dateTimeFormat) }
-      const write = (target: ModelQueryBuilderContract<LucidModel>) => target.update(values)
-      if (!receipt) return countAffectedRows(await write(this))
-      const { count: affectedRowCount, ids } = await executeWithReceipt(this, write)
+      const write = (query: ModelQueryBuilderContract<LucidModel>) => query.update(values)
+      if (!receipt) return countAffectedRows(await write(target))
+      const { count: affectedRowCount, ids } = await executeWithReceipt(target, write)
       return { count: affectedRowCount, ids, deletedAt: affectedRowCount === 0 ? null : deletedAt }
     }
   )
@@ -149,14 +151,15 @@ export function extendModelQueryBuilder(builder: any) {
       if (receipt) assertReceiptSupported(this)
       else if (assertSupportedRowWindow(this)) this.clearLimit()
       const column = this.model.$getColumn('deletedAt')!.columnName
-      if (getSoftDeletesMode(this) === 'only') {
-        addScopeFilter(this, 'whereNotNull', qualifyColumnReference(this, { column }))
+      const target = receipt ? this.clone() : this
+      if (getSoftDeletesMode(target) === 'only') {
+        addScopeFilter(target, 'whereNotNull', qualifyColumnReference(target, { column }))
       } else {
-        groupCallerPredicates(this)
+        groupCallerPredicates(target)
       }
-      const write = (target: ModelQueryBuilderContract<LucidModel>) => target.delete()
-      if (!receipt) return countAffectedRows(await write(this))
-      return executeWithReceipt(this, write)
+      const write = (query: ModelQueryBuilderContract<LucidModel>) => query.delete()
+      if (!receipt) return countAffectedRows(await write(target))
+      return executeWithReceipt(target, write)
     }
   )
 

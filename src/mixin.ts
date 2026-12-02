@@ -4,7 +4,7 @@ import type { LucidModel, ModelQueryBuilderContract } from '@adonisjs/lucid/type
 import type { QueryClientContract } from '@adonisjs/lucid/types/database'
 import { column, beforeFind, beforeFetch, beforePaginate } from '@adonisjs/lucid/orm'
 import type { BaseModel } from '@adonisjs/lucid/orm'
-import { getSoftDeletesMode, setSoftDeletesMode } from './mode.ts'
+import { inheritSoftDeletesMode, setSoftDeletesMode } from './mode.ts'
 import { applyScope } from './scope.ts'
 import {
   deleteModel,
@@ -16,11 +16,6 @@ import {
 } from './instance_lifecycle.ts'
 import { SOFT_DELETES } from './guard.ts'
 import type { SoftDeletesConstructor } from './types.ts'
-
-type ScopedModelQueryBuilder<
-  Model extends LucidModel,
-  Result = InstanceType<Model>,
-> = ModelQueryBuilderContract<Model, Result> & { softDeletesMode?: 'default' | 'with' | 'only' }
 
 /**
  * Composes a Lucid model with the soft-delete lifecycle and read filter.
@@ -46,24 +41,24 @@ export function withSoftDeletes<T extends NormalizeConstructor<typeof BaseModel>
     @beforeFind()
     @beforeFetch()
     static ignoreDeleted<Model extends typeof ModelWithSoftDeletes>(
-      query: ScopedModelQueryBuilder<Model, InstanceType<Model>>
+      query: ModelQueryBuilderContract<Model, InstanceType<Model>>
     ): void {
       applyScope(query)
     }
 
     @beforePaginate()
     static ignoreDeletedPaginate<Model extends typeof ModelWithSoftDeletes>([countQuery, query]: [
-      ScopedModelQueryBuilder<Model, InstanceType<Model>>,
-      ScopedModelQueryBuilder<Model, InstanceType<Model>>,
+      ModelQueryBuilderContract<Model, InstanceType<Model>>,
+      ModelQueryBuilderContract<Model, InstanceType<Model>>,
     ]): void {
-      setSoftDeletesMode(countQuery, getSoftDeletesMode(query))
+      inheritSoftDeletesMode(countQuery, query)
       this.ignoreDeleted(countQuery)
     }
 
     static disableIgnore<Model extends typeof ModelWithSoftDeletes, Result = InstanceType<Model>>(
       this: Model,
-      query: ScopedModelQueryBuilder<Model, Result>
-    ): ScopedModelQueryBuilder<Model, Result> {
+      query: ModelQueryBuilderContract<Model, Result>
+    ): ModelQueryBuilderContract<Model, Result> {
       return setSoftDeletesMode(query, 'with')
     }
 
@@ -72,8 +67,8 @@ export function withSoftDeletes<T extends NormalizeConstructor<typeof BaseModel>
      */
     static withTrashed<Model extends typeof ModelWithSoftDeletes>(
       this: Model
-    ): ScopedModelQueryBuilder<Model, InstanceType<Model>> {
-      const query = this.query() as ScopedModelQueryBuilder<Model, InstanceType<Model>>
+    ): ModelQueryBuilderContract<Model, InstanceType<Model>> {
+      const query = this.query() as ModelQueryBuilderContract<Model, InstanceType<Model>>
       return this.disableIgnore(query)
     }
 
@@ -82,8 +77,8 @@ export function withSoftDeletes<T extends NormalizeConstructor<typeof BaseModel>
      */
     static onlyTrashed<Model extends typeof ModelWithSoftDeletes>(
       this: Model
-    ): ScopedModelQueryBuilder<Model, InstanceType<Model>> {
-      const query = this.query() as ScopedModelQueryBuilder<Model, InstanceType<Model>>
+    ): ModelQueryBuilderContract<Model, InstanceType<Model>> {
+      const query = this.query() as ModelQueryBuilderContract<Model, InstanceType<Model>>
 
       return setSoftDeletesMode(query, 'only')
     }

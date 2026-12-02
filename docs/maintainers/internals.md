@@ -82,9 +82,10 @@ For group-limited has-many, many-to-many and has-many-through relations, Lucid b
 `orm/relations/many_to_many/query_builder.js` and `orm/relations/has_many_through/query_builder.js`;
 `tests/group_limit.spec.ts` covers all three). The soft-delete filter must be added to the inner
 Knex builder at `query.knexQuery._single.table` so deleted rows do not consume each parent's limit.
-The selected mode is carried on the inner Knex builder because Lucid creates a fresh outer builder
-for group-limited execution. Its table alias is also read from that inner builder when qualifying
-`deletedAt`.
+Knex builders own the selected mode. A fresh outer builder inherits the mode from the inner
+builder unless the outer builder has a mode of its own. The scope uses a copy of the inner query
+to apply the predicate so that clones of the outer query can change modes independently.
+The scope reads the inner builder's table alias when qualifying `deletedAt`.
 The package detects that path from the inner builder's raw window projection, without rendering a
 clone or matching bound data. This depends on Lucid/Knex internals and is covered by group-limit tests.
 
@@ -92,16 +93,20 @@ On Lucid 22.4.2, the tested has-many and many-to-many group-limit paths group ca
 before the relation key and soft-delete filter. Builder `restore()` does not support a prior
 `returning()` clause.
 
-The `applyWhere()` wrapper has two branches: relation subqueries install their scope after
-relation constraints are prepared; other non-child builders reapply an existing scope node
-from anywhere in the where stack. Reapplication groups predicates appended by subclass hooks
-without rereading the mode or installing a missing filter. Fetch and paginate hooks still call
-`applyScope()` so group-limit detection runs at hook time, outside the wrapper.
+The `applyWhere()` wrapper installs relation subquery scope after Lucid prepares relation
+constraints. Other non-child builders replay an installed read scope using the current mode,
+including any changes made by later hooks or to a reused builder. In `withTrashed()` mode the
+where stack retains a read scope marker without a SQL predicate. `clearWhere()` removes the
+marker. Ordinary Lucid updates and physical deletes keep the scope installed by the fetch hook.
+SQL previews use the current read mode and leave that stored scope intact. The paginate count
+inherits the main query’s mode when executed, after `beforeFetch` runs. A mode set directly
+on the count builder in `beforePaginate` takes precedence.
 
 Builder `softDelete()` writes the mapped column with `DateTime.local()` formatted using the
 query client's dialect date-time format. Like builder `restore()`, it bypasses custom column
 preparation and instance hooks and leaves `updatedAt` unchanged. Each macro replaces earlier
-scope nodes while preserving caller predicates. `forceDelete()` groups the caller's predicates in
+scope nodes while preserving caller predicates. Receipt mode applies these changes to a clone.
+`forceDelete()` groups the caller's predicates in
 default/with mode and replaces the earlier scope with `whereNotNull` in only mode. Any builder the
 package has grouped is regrouped on every `applyWhere()`.
 

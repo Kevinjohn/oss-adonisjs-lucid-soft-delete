@@ -10,9 +10,11 @@
 import { test } from '@japa/runner'
 import type { Assert } from '@japa/assert'
 import { ModelQueryBuilder } from '@adonisjs/lucid/orm'
+import type { ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import { createDatabase, createTables } from './helpers.ts'
 import { RelationComment, RelationIndustry, RelationPost, RelationUser } from './helpers/models.ts'
 import { extendModelQueryBuilder } from '../src/bindings/model_query_builder.ts'
+import { applyScope } from '../src/scope.ts'
 
 /**
  * The soft-delete filter must sit inside the `row_number()` subquery, before Lucid closes it as
@@ -29,6 +31,55 @@ function assertFilterInsideGroupLimitSubquery(assert: Assert, sql: string): void
 test.group('Soft-delete scope with relation group limits', (group) => {
   group.setup(() => {
     extendModelQueryBuilder(ModelQueryBuilder)
+  })
+
+  test('reapplies one inner filter and updates it independently on a cloned wrapper', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const parent = await RelationUser.create({
+      username: 'jessica-jones',
+      email: 'jessica-jones@example.test',
+    })
+    const trashed = await RelationPost.create({ userId: parent.id, title: 'Daredevil' })
+    const active = await RelationPost.create({ userId: parent.id, title: 'Luke Cage' })
+    await trashed.delete()
+
+    const relation = parent.related('posts').query().groupLimit(1).groupOrderBy('id', 'asc')
+    const eagerBuilder = relation as unknown as {
+      toKnex(): unknown
+      getGroupLimitQuery(): ModelQueryBuilderContract<typeof RelationPost>
+    }
+    eagerBuilder.toKnex()
+    const groupQuery = eagerBuilder.getGroupLimitQuery()
+    applyScope(groupQuery)
+    applyScope(groupQuery)
+
+    const defaultSql = groupQuery.toQuery()
+    assertFilterInsideGroupLimitSubquery(assert, defaultSql)
+    assert.lengthOf(defaultSql.match(/deleted_at. is null/gi) ?? [], 1)
+    const activeRows = await groupQuery
+    assert.deepEqual(
+      activeRows.map((post) => post.id),
+      [active.id]
+    )
+
+    relation.onlyTrashed()
+    const trashedRows = await groupQuery
+    assert.deepEqual(
+      trashedRows.map((post) => post.id),
+      [trashed.id]
+    )
+    assert.lengthOf(groupQuery.toQuery().match(/deleted_at. is not null/gi) ?? [], 1)
+    const clone = groupQuery.clone().withTrashed()
+    assert.notInclude(clone.toQuery(), 'deleted_at')
+    const allRows = await clone
+    assert.deepEqual(
+      allRows.map((post) => post.id),
+      [trashed.id]
+    )
+    assert.match(groupQuery.toQuery(), /deleted_at. is not null/i)
   })
 
   test('scopes has-many rows before applying per-parent limits in each mode', async ({

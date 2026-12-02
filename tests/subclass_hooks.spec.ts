@@ -145,6 +145,84 @@ test.group('Subclass query hooks', (group) => {
       [active.id]
     )
   })
+
+  test('uses the live fetch mode for pagination when the count has no explicit mode', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const { User } = models((query) => query.onlyTrashed())
+    await User.create({ username: 'jennifer-walters' })
+    const trashed = await User.create({ username: 'matt-murdock' })
+    await trashed.delete()
+
+    for (const query of [User.query().where('id', trashed.id), User.withTrashed()]) {
+      const page = await query.paginate(1, 10)
+      assert.equal(page.total, 1)
+      assert.deepEqual(
+        page.all().map((user) => user.id),
+        [trashed.id]
+      )
+    }
+  })
+
+  test('preserves a count hook mode override when the fetch changes its mode', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const { User } = models(
+      (query) => query.onlyTrashed(),
+      (count) => count.withTrashed()
+    )
+    await User.create({ username: 'jennifer-walters' })
+    const trashed = await User.create({ username: 'matt-murdock' })
+    await trashed.delete()
+
+    const page = await User.query().paginate(1, 10)
+    assert.equal(page.total, 2)
+    assert.deepEqual(
+      page.all().map((user) => user.id),
+      [trashed.id]
+    )
+  })
+
+  test('preserves a count mode selected by a hook on the composed superclass', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+
+    class CountParent extends BaseModel {
+      @beforePaginate()
+      static includeTrashedInCount([count]: [
+        ModelQueryBuilderContract<typeof SoftDeleteModel>,
+        ModelQueryBuilderContract<typeof SoftDeleteModel>,
+      ]) {
+        count.withTrashed()
+      }
+    }
+    class User extends compose(CountParent, withSoftDeletes) {
+      static table = 'users'
+      @column({ isPrimary: true }) declare id: number
+      @column() declare username: string
+      @beforeFetch()
+      static fetchOnlyTrashed(query: ModelQueryBuilderContract<typeof User>) {
+        query.onlyTrashed()
+      }
+    }
+
+    await User.create({ username: 'jennifer-walters' })
+    const trashed = await User.create({ username: 'matt-murdock' })
+    await trashed.delete()
+
+    const page = await User.withTrashed().paginate(1, 10)
+    assert.equal(page.total, 2)
+    assert.deepEqual(
+      page.all().map((user) => user.id),
+      [trashed.id]
+    )
+  })
   test('preserves only and with modes and appended AND predicates', async ({ assert }) => {
     const { User, active, deleted } = await setup((q) => {
       q.orWhere('username', 'active')
@@ -167,11 +245,13 @@ test.group('Subclass query hooks', (group) => {
     const query = User.query().where('id', other.id).orWhere('id', active.id)
     assert.deepEqual(await rowIds(query), [active.id])
   })
-  test('retains the existing filter when a later hook changes mode', async ({ assert }) => {
-    const { User, active } = await setup((q) => {
+  test('removes the earlier read filter when a later hook chooses with-trashed', async ({
+    assert,
+  }) => {
+    const { User, active, deleted } = await setup((q) => {
       q.withTrashed()
     })
-    assert.deepEqual(await rowIds(User.all()), [active.id])
+    assert.sameMembers(await rowIds(User.all()), [active.id, deleted.id])
   })
   test('clearWhere in a later hook removes the scope along with caller predicates', async ({
     assert,

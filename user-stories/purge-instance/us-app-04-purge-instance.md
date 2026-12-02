@@ -6,7 +6,7 @@ As application code using a `withSoftDeletes` model, I want to permanently delet
 **Access:** Application code; application authorization, confirmation and retention policy are host-owned.
 **Entry:** Call `forceDelete()` or `forceDeleteQuietly()` on a persisted active or trashed model instance.
 **Documentation:** [Instance force delete](../../docs/reference/README.md#instance-forcedelete), [quiet force delete](../../docs/reference/README.md#instance-forcedeletequietly).
-**Source:** [Model force-delete methods](../../src/mixin.ts#L152-L160).
+**Source:** [Model force-delete methods](../../src/mixin.ts#L147-L156).
 **Coverage:** [Lifecycle tests](../../tests/lifecycle.spec.ts), [override and nested intent tests](../../tests/instance_lifecycle.spec.ts).
 
 ## Acceptance criteria
@@ -51,4 +51,4 @@ flowchart TD
     I -->|No| K["Row remains removed"]
 ```
 
-**Code references:** [Package entry methods](../../src/mixin.ts#L127-L160), [force scope and handoff](../../src/instance_lifecycle.ts#L198-L220), [state and execution](../../src/instance_lifecycle.ts#L150-L196), [instance API contract](../../docs/reference/README.md#instance-forcedelete).
+**Code references:** [Package entry methods](../../src/mixin.ts#L122-L156), [force scope and handoff](../../src/instance_lifecycle.ts#L198-L220), [state and execution](../../src/instance_lifecycle.ts#L150-L196), [instance API contract](../../docs/reference/README.md#instance-forcedelete).

@@ -296,6 +296,9 @@ await User.query({ client: trx }).onlyTrashed().whereIn('id', ids).forceDelete({
 
 `{}` and `{ receipt: false }` behave exactly like no argument. The count-mode SQL and return values do not change.
 
+Receipt mode applies its lifecycle predicate to a clone of the caller's builder. The caller can
+reuse its original predicates and read mode after the write.
+
 Receipt options are read structurally; they are not required to be plain objects. A non-null, non-array object with no `receipt` value and no unknown own enumerable string keys behaves like `{}`. The parser reads `receipt` as a normal property, so an inherited boolean is accepted. The unknown-key check ignores symbol and non-enumerable keys.
 
 ```ts

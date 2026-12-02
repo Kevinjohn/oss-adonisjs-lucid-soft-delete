@@ -9,8 +9,7 @@
 
 import type { LucidModel, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import { hasSoftDeletes } from './guard.ts'
-import { applySubQueryScope } from './scope.ts'
-import { reapplyScopeFilter } from './where_stack.ts'
+import { applySubQueryScope, reapplyScopeFilter } from './scope.ts'
 
 const PATCHED = Symbol.for('@kevinjohn/adonisjs-lucid-soft-delete/sub-query-scope')
 

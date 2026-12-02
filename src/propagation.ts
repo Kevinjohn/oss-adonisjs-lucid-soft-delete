@@ -7,7 +7,7 @@
  * file that was distributed with this source code.
  */
 
-import { getSoftDeletesMode, setSoftDeletesMode, type ScopedQuery } from './mode.ts'
+import { copySoftDeletesMode, type ScopedQuery } from './mode.ts'
 
 const PATCHED = Symbol.for('@kevinjohn/adonisjs-lucid-soft-delete/patched')
 
@@ -22,7 +22,7 @@ export function installModePropagation(builder: { prototype: object }): void {
     configurable: true,
     value(this: ScopedQuery, clone: ScopedQuery) {
       original.call(this, clone)
-      setSoftDeletesMode(clone, getSoftDeletesMode(this))
+      copySoftDeletesMode(this, clone)
       clone.tableAlias = this.tableAlias
     },
   })

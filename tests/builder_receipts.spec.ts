@@ -416,19 +416,17 @@ test.group('Builder receipts', (group) => {
       ids: [],
       deletedAt: null,
     })
-    assert.lengthOf(builder.toQuery().match(/is null/gi) || [], 1)
+    assert.notMatch(builder.toQuery(), /deleted_at. is null/i)
     const cloned = await builder.clone().softDelete({ receipt: true })
     assert.equal(cloned.count, 0)
     assert.equal(await builder.softDelete(), 0)
     const purged = await builder.onlyTrashed().forceDelete({ receipt: true })
     assert.equal(purged.count, 1)
     const withTrashed = builder.withTrashed()
+    const sql = withTrashed.toQuery()
     const empty = await withTrashed.forceDelete({ receipt: true })
     assert.equal(empty.count, 0)
-    const sql = withTrashed.toQuery()
-    const whereIndex = sql.toLowerCase().lastIndexOf(' where ')
-    assert.isAbove(whereIndex, -1)
-    assert.notInclude(sql.slice(whereIndex + ' where '.length), 'deleted_at')
+    assert.equal(withTrashed.toQuery(), sql)
     await trx.table('users').insert({ username: 'reuse-count-first' })
     const second = await LifecycleUser.query({ client: trx })
       .where('username', 'reuse-count-first')
@@ -437,6 +435,47 @@ test.group('Builder receipts', (group) => {
     assert.equal(await reverse.softDelete(), 1)
     const secondReceipt = await reverse.softDelete({ receipt: true })
     assert.equal(secondReceipt.count, 0)
+    await trx.rollback()
+  })
+
+  test('receipts preserve the caller SQL and its installed read filter through every write', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const trx = await openTransaction(db)
+    const row = await LifecycleUser.create({ username: 'karen-page' }, { client: trx })
+    const bystander = await LifecycleUser.create({ username: 'foggy-nelson' }, { client: trx })
+    const builder = LifecycleUser.query({ client: trx })
+      .where('id', row.id)
+      .orWhere('username', row.username)
+      .onlyTrashed()
+    assert.deepEqual(await builder, [])
+    const readSql = builder.toQuery()
+
+    const deletion = await builder.clone().withTrashed().softDelete({ receipt: true })
+    assert.deepEqual(deletion.ids, [row.id])
+    assert.equal(builder.toQuery(), readSql)
+    const deletedRows = await builder
+    assert.deepEqual(
+      deletedRows.map((user) => user.id),
+      [row.id]
+    )
+
+    const restoration = await builder.restore({ receipt: true })
+    assert.deepEqual(restoration.ids, [row.id])
+    assert.equal(builder.toQuery(), readSql)
+
+    const all = builder.withTrashed()
+    const allSql = all.toQuery()
+    const purge = await all.forceDelete({ receipt: true })
+    assert.deepEqual(purge.ids, [row.id])
+    assert.equal(all.toQuery(), allSql)
+    const remaining = await LifecycleUser.query({ client: trx })
+    assert.deepEqual(
+      remaining.map((user) => user.id),
+      [bystander.id]
+    )
     await trx.rollback()
   })
 
