@@ -1,6 +1,6 @@
 # Capability coverage
 
-The current inventory covers package exports, configuration, provider setup, model and builder operations, receipts and query modes. All 14 package stories retain their IDs and paths. The 13 Demo stories retain their earlier source baseline in the [catalogue reference](REFERENCE.md#source-baseline-and-scope).
+The current inventory covers package exports, configuration, provider setup, model and builder operations, receipts and query modes. All 14 package stories retain their IDs and paths. The 13 existing Demo stories are examples, not production-package capabilities; their entries are retained below. See the [catalogue reference](REFERENCE.md#source-baseline-and-scope) for the reviewed baseline.
 
 | Story                                                                 | Action                                                                                                          | Access                    | Status   | Catalogue |
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------- | -------- | --------- |

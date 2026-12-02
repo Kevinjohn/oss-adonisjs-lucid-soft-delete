@@ -47,6 +47,7 @@ flowchart TD
     F --> I{"Receipt requested?"}
     I -->|No| J["Update timestamp to null and countAffectedRows"]
     I -->|Yes| K["executeWithReceipt updates with dialect-specific path"] --> L["Return count and ids"]
+    J -->|Success| Z["Return affected count"]
     J -->|Failure| Y["Propagate error"]
     K -->|Failure| Y
 ```

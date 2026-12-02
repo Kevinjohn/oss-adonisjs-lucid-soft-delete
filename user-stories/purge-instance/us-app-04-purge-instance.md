@@ -13,7 +13,7 @@ As application code using a `withSoftDeletes` model, I want to permanently delet
 
 - `forceDelete()` calls the model's `delete()` override with scoped force intent. `forceDeleteQuietly()` dispatches through the model's `deleteQuietly()` override. The read-only `$forceDelete` getter exposes the intent to application code in that call.
 - The first mixin delete method reached for the same model in the current force-delete scope consumes that force intent. A hook on another model can inspect the outer intent. A delete the hook starts uses its own scope. The force scope ends on success or failure.
-- The mixin rejects an unpersisted instance with `E_MODEL_NOT_PERSISTED` before selecting a physical write. Both active and trashed rows can be physically deleted.
+- An application override can return without delegating, in which case the package does not delete the row. The mixin rejects an unpersisted instance with `E_MODEL_NOT_PERSISTED` before selecting a physical write. Both active and trashed rows can be physically deleted.
 - The mixin method the override calls controls hooks. Lucid runs delete hooks through `delete()`; `deleteQuietly()` skips them. The database enforces its configured constraints and cascades.
 - A failure propagates, including a failure from an application override before the write or from `afterDelete` after the row is gone. If a caller-owned transaction rolls back, the database row returns and the retained instance stays marked deleted.
 
@@ -22,7 +22,9 @@ As application code using a `withSoftDeletes` model, I want to permanently delet
 ```mermaid
 flowchart TD
     A["Application selects a model and applies its confirmation policy"] --> B["Call forceDelete() or forceDeleteQuietly()"]
-    B --> P{"Is the model persisted?"}
+    B --> O{"Override delegates?"}
+    O -->|No| N["Return without a package deletion"]
+    O -->|Yes| P{"Is the model persisted?"}
     P -->|No| Q["Receive E_MODEL_NOT_PERSISTED"]
     P -->|Yes| C{"Physical delete succeeds?"}
     C -->|No| D["Receive Lucid or database failure"]
@@ -38,7 +40,7 @@ Scope: model method through Lucid physical delete and caller transaction boundar
 flowchart TD
     A["forceDeleteModel opens a scoped force handoff"] --> B["Call the model's matching delete override"]
     B -->|Override refuses| F["Close scope"]
-    B -->|Override returns without delegating| N["Close scope and return"]
+    B -->|Override returns without delegating| N["Close scope and return without package deletion"]
     B -->|Delegates to mixin| C["deleteModel consumes the current scope handoff and checks state"]
     C -->|Unpersisted| D["Throw E_MODEL_NOT_PERSISTED"] --> F
     C -->|Persisted| P{"Which mixin method?"}

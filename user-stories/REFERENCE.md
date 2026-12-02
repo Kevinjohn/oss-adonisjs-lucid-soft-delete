@@ -2,7 +2,7 @@
 
 ## Source baseline and scope
 
-Reviewed package source baseline is commit [`9a61d2f9216bf1305bd46356df660d7a9d504677`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/9a61d2f9216bf1305bd46356df660d7a9d504677). The Demo stories retain their previous review at [`c6dc3ef`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/c6dc3ef2566ded09217a0a9484020fb1d74ab677). Release v0.5.0 exports `withSoftDeletes` and adds the quiet instance methods. The starter administrator rule below refers to that historical baseline. The catalogue covers the public Lucid mixin and builder methods, provider configuration, read behavior, lifecycle writes, receipts, the example group recovery service, the account deletion, deleted-account list and restore flows in the [API](../examples/starter/api), [hypermedia](../examples/starter/hypermedia), [React](../examples/starter/inertia_react) and [Vue](../examples/starter/inertia_vue) apps, and documented query boundaries.
+Reviewed source baseline: [`7970f27daa313cd865345aff357517bb44748bad`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/7970f27daa313cd865345aff357517bb44748bad). The capability inventory covers the production package; the 13 existing Demo stories are reconciled as examples, not package capabilities. The catalogue also retains the account and group recovery journeys in the embedded examples.
 
 ## Roles and product boundary
 

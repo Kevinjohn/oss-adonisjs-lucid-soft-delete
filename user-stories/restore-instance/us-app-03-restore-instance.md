@@ -39,9 +39,9 @@ Scope: instance restore through Lucid save; outer transaction lifecycle remains 
 flowchart TD
     A["restore() or restoreQuietly()"] --> P["restoreModel with skipHooks false or true"] --> B{"Persisted, not physically deleted, state loaded?"}
     B -->|No| C["Throw E_MODEL_NOT_PERSISTED, E_MODEL_FORCE_DELETED, or E_MODEL_UNKNOWN_DELETION_STATE"]
-    B -->|Yes| D{"trashed getter"}
-    D -->|No| E["Return this"]
-    D -->|Yes| F["persistDeletedAt with deletedAt null"]
+    B -->|Yes| D{"Resolved deletion state?"}
+    D -->|Active| E["Return this"]
+    D -->|Trashed| F["persistDeletedAt with deletedAt null"]
     F --> S{"Skip hooks?"}
     S -->|No| G["model.save()"] --> H
     S -->|Yes| Q["model.saveQuietly()"] --> H{"Write or hook error?"}
@@ -49,4 +49,4 @@ flowchart TD
     H -->|No| J["Return restored model"]
 ```
 
-**Code references:** [restore and persistDeletedAt](../../src/mixin.ts), [restore contract](../../docs/reference/README.md#restore), [lifecycle tests](../../tests/lifecycle.spec.ts).
+**Code references:** [restore and persistDeletedAt](../../src/instance_lifecycle.ts), [restore contract](../../docs/reference/README.md#restore), [lifecycle tests](../../tests/lifecycle.spec.ts).

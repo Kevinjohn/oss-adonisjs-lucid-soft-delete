@@ -4,7 +4,7 @@ Application developer journeys for adding recoverable deletion to Lucid models a
 
 The catalogue records source-reviewed API availability; “Current” does not claim that a runtime journey was tested.
 
-Package source baseline: [`9a61d2f9216bf1305bd46356df660d7a9d504677`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/9a61d2f9216bf1305bd46356df660d7a9d504677). This refresh reconciles 14 package stories. The 13 Demo stories retain their historical review at [`c6dc3ef`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/c6dc3ef2566ded09217a0a9484020fb1d74ab677). Release v0.5.0 exports `withSoftDeletes` and adds the quiet instance methods.
+Package and existing Demo story source baseline: [`7970f27daa313cd865345aff357517bb44748bad`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/7970f27daa313cd865345aff357517bb44748bad). This refresh reconciles all 27 existing stories; the capability inventory covers the production package. Demo stories describe example applications, not package features.
 
 ## Index
 

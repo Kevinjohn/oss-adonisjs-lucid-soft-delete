@@ -48,6 +48,7 @@ flowchart TD
     F -->|No| H["Group caller predicates"] --> I
     I -->|No| J["Physical delete and countAffectedRows"]
     I -->|Yes| K["executeWithReceipt deletes with dialect-specific path"] --> L["Return count and ids"]
+    J -->|Success| Z["Return affected count"]
     J -->|Failure| Y["Propagate error"]
     K -->|Failure| Y
 ```
