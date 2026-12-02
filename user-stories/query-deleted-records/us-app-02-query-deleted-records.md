@@ -13,9 +13,9 @@ As application code using a `withSoftDeletes` model, I want to query active rows
 
 - `ModelWithSoftDeletes.ignoreDeleted()` is called by Lucid's `beforeFind` and `beforeFetch` hooks and delegates to `applyScope()`.
 - Default mode applies a qualified `whereNull(deletedAtColumn)` filter; `withTrashed()` removes the filter; `onlyTrashed()` applies `whereNotNull(deletedAtColumn)`.
-- `ignoreDeletedPaginate()` copies the selected mode to the count query before applying the same read filter.
+- `ignoreDeletedPaginate()` makes the count query follow the page query’s live mode unless the count query already has an explicit mode, then applies its read filter.
 - Relation counts, aggregates and existence queries (`withCount`, `withAggregate`, `has`, `whereHas` and variants) automatically apply, once the builder extension is installed, the related model’s read filter even without fetch hooks. Each related model query uses its own mode; callers set `withTrashed()` or `onlyTrashed()` in that relation callback when needed.
-- Fetch paths that bypass model hooks, including `pojo()`, raw queries and manually joined tables, need explicit predicates; the read filter does not cover arbitrary joined or subquery tables.
+- Fetch paths that bypass model hooks, including fresh `pojo()` builders, raw queries and manually joined tables, need explicit predicates; a reused `pojo()` builder can retain an installed read filter. The read filter does not cover arbitrary joined or subquery tables.
 - Reads installing a deleted-row predicate require a mapped `deletedAt` column or reject with `E_MODEL_SOFT_DELETE`; `withTrashed()` bypasses that mapping check.
 
 ## User flow
@@ -37,7 +37,7 @@ Scope: Lucid model fetch hooks and the relation subquery read filter through que
 flowchart TD
     S["Model static builds query or registered builder method sets its mode"] --> A["Fetch model query with chosen mode"]
     A --> B["beforeFind or beforeFetch invokes ignoreDeleted"] --> C["applyScope"]
-    D["Paginate"] --> E["ignoreDeletedPaginate copies mode to count query and calls ignoreDeleted"] --> C
+    D["Paginate"] --> E["ignoreDeletedPaginate inherits page mode unless count has an explicit mode, then calls ignoreDeleted"] --> C
     F["Related aggregate or existence subquery"] --> R{"Non-child relation subquery for a marked model?"}
     R -->|Yes| G["Wrapped applyWhere invokes applySubQueryScope"]
     R -->|No| J

@@ -50,6 +50,7 @@ flowchart TD
     F -->|No| H["Add active predicate; readDeletionTimestamp and format literal"] --> I{"Receipt requested?"}
     I -->|No| J["Update and countAffectedRows"]
     I -->|Yes| K["executeWithReceipt uses dialect-specific write path"] --> L["Return count, ids and deletion time or null"]
+    J -->|Success| Z["Return affected count"]
     J -->|Failure| Y["Propagate error"]
     K -->|Failure| Y
 ```
