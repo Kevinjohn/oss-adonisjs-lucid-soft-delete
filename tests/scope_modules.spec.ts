@@ -12,7 +12,7 @@ import { ModelQueryBuilder } from '@adonisjs/lucid/orm'
 import { createDatabase, createTables, dbClient } from './helpers.ts'
 import { RelationUser } from './helpers/models.ts'
 import { getSoftDeletesMode, setSoftDeletesMode } from '../src/mode.ts'
-import { installModePropagation } from '../src/propagation.ts'
+import { extendModelQueryBuilder } from '../src/bindings/model_query_builder.ts'
 import {
   parseTableAlias,
   qualifyColumnReference,
@@ -22,7 +22,7 @@ import { addScopeFilter, groupCallerPredicates } from '../src/where_stack.ts'
 
 test.group('scope modules', (group) => {
   group.setup(() => {
-    installModePropagation(ModelQueryBuilder)
+    extendModelQueryBuilder(ModelQueryBuilder)
   })
 
   test('mode: defaults to default and uses the Knex builder when present', ({ assert }) => {
@@ -207,7 +207,7 @@ test.group('scope modules', (group) => {
 
     const prototype = ModelQueryBuilder.prototype as unknown as Record<string, unknown>
     const patched = prototype.applyQueryFlags
-    installModePropagation(ModelQueryBuilder)
+    extendModelQueryBuilder(ModelQueryBuilder)
     assert.strictEqual(prototype.applyQueryFlags, patched)
 
     const query = RelationUser.query() as unknown as { tableAlias?: string } & ReturnType<

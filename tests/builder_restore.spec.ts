@@ -367,6 +367,31 @@ test.group('Builder restore', (group) => {
     )
   })
 
+  test('force delete preserves the previewed belongs-to limit and uses the caller transaction', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const parent = await createUser('bruce-wayne')
+    const bystander = await createUser('clark-kent')
+    const post = await RelationPost.create({ userId: parent.id, title: 'Gotham' })
+    const trx = await db.transaction()
+    try {
+      const query = post.related('user').query().useTransaction(trx)
+      const preview = query.toSQL()
+      assert.match(preview.sql, /limit/i)
+
+      assert.equal(await query.forceDelete(), 1)
+      assert.deepEqual(query.toSQL().toNative(), preview.toNative())
+      assert.isNull(await trx.from('users').where('id', parent.id).first())
+      assert.exists(await trx.from('users').where('id', bystander.id).first())
+    } finally {
+      await trx.rollback()
+    }
+
+    assert.exists(await RelationUser.find(parent.id))
+  })
+
   test('count mode accepts the single-row limit Lucid leaves on a rendered belongs-to builder', async ({
     assert,
   }) => {

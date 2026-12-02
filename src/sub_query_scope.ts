@@ -11,15 +11,14 @@ import type { LucidModel, ModelQueryBuilderContract } from '@adonisjs/lucid/type
 import { hasSoftDeletes } from './guard.ts'
 import { applySubQueryScope, reapplyScopeFilter } from './scope.ts'
 
-const PATCHED = Symbol.for('@kevinjohn/adonisjs-lucid-soft-delete/sub-query-scope')
-
 type SubQueryLike = ModelQueryBuilderContract<LucidModel> & {
   /** `true` on Lucid's relation sub-query builders; absent on plain model builders. */
   isRelatedSubQuery?: boolean
   /** `true` for the nested builder Lucid hands to a `where` callback inside a sub-query. */
   isChildQuery?: boolean
-  applyWhere(): void
 }
+
+type ApplyWhere = (this: SubQueryLike) => void
 
 /**
  * Scope relation sub-queries whose related model uses soft deletes. Every way Lucid renders a
@@ -29,22 +28,13 @@ type SubQueryLike = ModelQueryBuilderContract<LucidModel> & {
  * classes. For other non-child builders, reapply an existing hook-installed filter after
  * later hooks have appended predicates.
  */
-export function installSubQueryScope(builder: { prototype: object }): void {
-  const prototype = builder.prototype as SubQueryLike
-  if (Object.hasOwn(prototype, PATCHED)) return
-
-  const original = prototype.applyWhere
-  Object.defineProperty(prototype, 'applyWhere', {
-    configurable: true,
-    writable: true,
-    value(this: SubQueryLike) {
-      if (this.isRelatedSubQuery === true && !this.isChildQuery && hasSoftDeletes(this.model)) {
-        applySubQueryScope(this)
-      } else if (!this.isChildQuery && hasSoftDeletes(this.model)) {
-        reapplyScopeFilter(this)
-      }
-      original.call(this)
-    },
-  })
-  Object.defineProperty(prototype, PATCHED, { value: true })
+export function wrapSubQueryScope(original: ApplyWhere): ApplyWhere {
+  return function (this: SubQueryLike) {
+    if (this.isRelatedSubQuery === true && !this.isChildQuery && hasSoftDeletes(this.model)) {
+      applySubQueryScope(this)
+    } else if (!this.isChildQuery && hasSoftDeletes(this.model)) {
+      reapplyScopeFilter(this)
+    }
+    original.call(this)
+  }
 }

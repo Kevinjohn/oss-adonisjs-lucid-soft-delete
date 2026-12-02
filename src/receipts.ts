@@ -25,6 +25,9 @@ type KnexLike = {
   _single: { table?: unknown; limit?: unknown; offset?: unknown }
   client?: { transacting?: boolean }
 }
+type ReceiptStatement =
+  | { kind: 'returning'; target: Query }
+  | { kind: 'preselect'; selector: Query; reference: ReturnType<typeof qualifyColumnReference> }
 
 const SUPPORTED_DIALECTS = new Set(['postgres', 'mysql', 'sqlite3', 'better-sqlite3'])
 const REJECTED_GROUPINGS = new Set(['join', 'group', 'having', 'order', 'union'])
@@ -113,6 +116,28 @@ function convertDriverPrimaryKey(value: unknown): PrimaryKeyValue {
   return typeof value === 'bigint' ? value.toString() : (value as PrimaryKeyValue)
 }
 
+function prepareReceiptStatement(
+  query: Query,
+  primaryKeyAttribute: string,
+  primaryKeyColumn: string
+): ReceiptStatement {
+  const dialect = query.client.dialect.name
+  const target = query.clone()
+  if (dialect === 'postgres') {
+    // Lucid resolves the attribute to its column. Returned row keys use the column name.
+    target.returning(primaryKeyAttribute)
+    return { kind: 'returning', target }
+  }
+
+  const reference = qualifyColumnReference(query, { column: primaryKeyColumn })
+  const knex = target.knexQuery as unknown as KnexLike
+  // Lucid clones retain the update or delete method left by a prior count-mode write.
+  knex._method = 'select'
+  target.pojo().clearSelect().select(reference).orderBy(reference, 'asc')
+  if (dialect === 'mysql') target.forUpdate()
+  return { kind: 'preselect', selector: target, reference }
+}
+
 /**
  * Run `write` so the changed rows' primary keys are known. `query` already carries the scope
  * filter (or grouped caller predicates). Statements run on clones; `query` itself never executes.
@@ -124,23 +149,17 @@ export async function executeWithReceipt(
   const primaryKeyAttribute = query.model.primaryKey
   const primaryKeyColumn =
     query.model.$getColumn(primaryKeyAttribute)?.columnName ?? primaryKeyAttribute
-  const dialect = query.client.dialect.name
+  const statement = prepareReceiptStatement(query, primaryKeyAttribute, primaryKeyColumn)
 
-  if (dialect === 'postgres') {
-    const target = query.clone()
-    target.returning(primaryKeyAttribute) // Lucid resolves the attribute to its column; row keys use the column name
-    const rows = (await write(target)) as Record<string, unknown>[]
+  if (statement.kind === 'returning') {
+    const rows = (await write(statement.target)) as Record<string, unknown>[]
     return {
       count: rows.length,
       ids: rows.map((row) => convertDriverPrimaryKey(row[primaryKeyColumn])),
     }
   }
 
-  const reference = qualifyColumnReference(query, { column: primaryKeyColumn })
-  const selector = query.clone()
-  ;(selector.knexQuery as unknown as KnexLike)._method = 'select' // a builder reused after count mode is still an update/del
-  selector.pojo().clearSelect().select(reference).orderBy(reference, 'asc')
-  if (dialect === 'mysql') selector.forUpdate()
+  const { selector, reference } = statement
   const rows = (await selector.exec()) as unknown as Record<string, unknown>[]
   const ids = rows.map((row) => convertDriverPrimaryKey(row[primaryKeyColumn]))
   if (ids.length === 0) return { count: 0, ids }
