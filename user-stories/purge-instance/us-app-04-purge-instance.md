@@ -13,7 +13,7 @@ As application code using a `withSoftDeletes` model, I want to permanently delet
 
 - `forceDelete()` calls the model's `delete()` override with scoped force intent. `forceDeleteQuietly()` dispatches through the model's `deleteQuietly()` override. The read-only `$forceDelete` getter exposes the intent to application code in that call.
 - The first mixin delete method reached for the same model in the current force-delete scope consumes that force intent. A hook on another model can inspect the outer intent. A delete the hook starts uses its own scope. The force scope ends on success or failure.
-- An application override can return without delegating, in which case the package does not delete the row. The mixin rejects an unpersisted instance with `E_MODEL_NOT_PERSISTED` before selecting a physical write. Both active and trashed rows can be physically deleted.
+- An application override can return without delegating, in which case the package does not delete the row. The mixin rejects an unpersisted instance with `E_MODEL_NOT_PERSISTED` before selecting a physical write. Both active and trashed rows can be physically deleted. Physical deletion leaves unrelated dirty attributes unsaved and does not advance `updatedAt`. An instance already marked deleted is refused by Lucid.
 - The mixin method the override calls controls hooks. Lucid runs delete hooks through `delete()`; `deleteQuietly()` skips them. The database enforces its configured constraints and cascades.
 - A failure propagates, including a failure from an application override before the write or from `afterDelete` after the row is gone. If a caller-owned transaction rolls back, the database row returns and the retained instance stays marked deleted.
 
@@ -44,8 +44,8 @@ flowchart TD
     B -->|Delegates to mixin| C["deleteModel consumes the current scope handoff and checks state"]
     C -->|Unpersisted| D["Throw E_MODEL_NOT_PERSISTED"] --> F
     C -->|Persisted| P{"Which mixin method?"}
-    P -->|delete| E["Inherited delete runs Lucid physical delete with hooks"] --> F
-    P -->|deleteQuietly| Q["Inherited deleteQuietly runs Lucid physical delete without hooks"] --> F
+    P -->|delete| E["Inherited delete checks deleted-instance state before physical delete with hooks"] --> F
+    P -->|deleteQuietly| Q["Inherited deleteQuietly checks deleted-instance state before physical delete without hooks"] --> F
     F --> G{"Call succeeded?"}
     G -->|No| H["Propagate error"]
     G -->|Yes| I{"Caller transaction rolls back later?"}

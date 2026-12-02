@@ -13,7 +13,7 @@ As an application service, I want to collect changed primary keys so bookkeeping
 
 - Soft-delete, restore and force-delete receipts contain count and unordered distinct ids. Numeric, string and binary primary keys are supported. A driver bigint is returned as a string. Only soft-delete adds deletedAt, null for zero changes.
 - Omitting receipt or using false returns the ordinary count. Receipt mode requires a transaction and a supported query shape, including eligible has-many builders. Unsupported shapes are refused before mutation.
-- PostgreSQL uses `RETURNING` rather than preselecting IDs. MySQL selects and locks IDs; SQLite selects IDs without a row lock. If no IDs are selected, both return an empty receipt. Otherwise both constrain each write to a batch of up to 500 selected IDs and reject a total count mismatch with `E_BULK_RECEIPT_DIVERGED`. The caller can identify this failure with `error instanceof errors.E_BULK_RECEIPT_DIVERGED`. Database failures propagate.
+- PostgreSQL uses `RETURNING` rather than preselecting IDs. MySQL selects and locks IDs; SQLite selects IDs without a row lock. Both select by primary key in ascending order, with no ordering guarantee for receipts. If no IDs are selected, both return an empty receipt. Otherwise both constrain each write to a batch of up to 500 selected IDs and reject a total count mismatch with `E_BULK_RECEIPT_DIVERGED`. The caller can identify this failure with `error instanceof errors.E_BULK_RECEIPT_DIVERGED`. Database failures propagate.
 - Roll back the caller-owned transaction when receipt execution throws. This includes an ordinary driver error, which may follow successful writes in earlier batches. A receipt only describes a durable write after commit.
 
 ## User flow
@@ -35,7 +35,7 @@ flowchart TD
     D -->|Yes| E["Return empty receipt"]
     D -->|No| F["Apply lifecycle selection"] --> P["executeWithReceipt resolves primary-key column or falls back to the attribute name"] --> G{"Dialect?"}
     G -->|PostgreSQL| H["Clone and execute write returning primary keys"] --> I["Return receipt"]
-    G -->|MySQL or SQLite| J["Clone and select ids; MySQL locks"] --> K{"Any ids?"}
+    G -->|MySQL or SQLite| J["Clone and select IDs in primary-key order; MySQL locks"] --> K{"Any ids?"}
     K -->|No| E
     K -->|Yes| L["Clone per batch, constrain each write to up to 500 selected IDs and sum affected counts"] --> M{"Affected count matches?"}
     M -->|No| N["Throw E_BULK_RECEIPT_DIVERGED"]

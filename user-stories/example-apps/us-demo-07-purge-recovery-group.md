@@ -47,7 +47,9 @@ flowchart TD
     N -->|No| C
     N -->|Yes| O["Delete those associations and count remaining"] --> P{"Any left?"}
     P -->|Yes| Q["Return affected count"]
-    P -->|No| R["Update invalidated group to consumed; require one affected"] --> Q
+    P -->|No| R["Conditionally update invalidated group to consumed"] --> S{"One group row changed?"}
+    S -->|No| C
+    S -->|Yes| Q
 ```
 
 **Code references:** [group_recovery.ts](../../examples/app/app/services/group_recovery.ts), [recipes](../../docs/recipes/index.md), [builder macros](../../src/bindings/model_query_builder.ts), [group recovery tests](../../examples/app/tests/group_recovery.spec.ts).
