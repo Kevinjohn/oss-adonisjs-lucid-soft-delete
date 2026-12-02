@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- Make the saved soft-delete state available in `afterDelete` hooks and skip writes when a
+  projected row has already been physically deleted.
+- Scope force-delete intent to each call. The `$forceDelete` hook getter is now read-only. Use
+  `forceDelete()` or `forceDeleteQuietly()` to physically delete a model.
+
 ## 0.7.0 - 2026-12-01
 
 ### Changed
