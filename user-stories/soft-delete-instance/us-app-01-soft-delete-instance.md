@@ -11,9 +11,9 @@ As application code using a `withSoftDeletes` model, I want to delete a persiste
 
 ## Acceptance criteria
 
-- On a persisted, active instance, `delete()` saves a local deletion timestamp through Lucid's normal save path. `deleteQuietly()` sets the same timestamp through `saveQuietly()`.
+- On a persisted, active instance, `delete()` saves a local deletion timestamp through Lucid's normal save path. `deleteQuietly()` sets the same timestamp through `saveQuietly()`. Either save persists other dirty model attributes and applies configured automatic timestamps and column preparation.
 - `delete()` runs `beforeDelete`, the update and save hooks, then `afterDelete`. Application `afterDelete` hooks see the saved timestamp while the instance remains restorable. `deleteQuietly()` skips model hooks.
-- An unsaved instance rejects with `E_MODEL_NOT_PERSISTED`. A clean trashed instance skips the write. Lucid rejects an already physically deleted instance.
+- An unsaved instance rejects with `E_MODEL_NOT_PERSISTED`. A trashed instance with unchanged `deletedAt` skips the write, preserving any other dirty attributes in memory. A dirty deletion timestamp triggers a new soft-delete save. Lucid rejects an already physically deleted instance.
 - If a fetched model omitted `deletedAt`, the delete reads the mapped column by persisted primary key on the instance write client. A stored timestamp skips the write. A missing row skips the write and marks the instance physically deleted. Both outcomes preserve unrelated dirty attributes.
 - A write or hook failure propagates. The old in-memory timestamp is restored only if Lucid has yet to hydrate the saved originals. An enclosing transaction can still roll back a completed write.
 
@@ -25,7 +25,7 @@ flowchart TD
     B -->|No| C["Receive E_MODEL_NOT_PERSISTED"]
     B -->|Yes| D{"What is the deletion state?"}
     D -->|Already known to be physically deleted| F["Receive Lucid's deleted-instance error"]
-    D -->|Trashed and unchanged| E["Return without writing"]
+    D -->|Trashed with unchanged deletedAt| E["Return without writing"]
     D -->|Projected row is now missing| J["Return with the instance marked physically deleted"]
     D -->|Soft-delete write required| G["Save deletedAt with the selected hook behavior"]
     G -->|Failure| H["Receive error"]
@@ -41,12 +41,12 @@ flowchart TD
     A["delete or deleteQuietly"] --> B["deleteModel resolves instance state and any projection"]
     B -->|Unpersisted| D["Throw E_MODEL_NOT_PERSISTED"]
     B -->|Force-deleted state| E["Delegate to Lucid's deleted-instance guard"]
-    B -->|Trashed and unchanged| F["Return without writing"]
+    B -->|Trashed with unchanged deletedAt| F["Return without writing"]
     B -->|Projected row is missing| M["Set $isDeleted and return"]
-    B -->|Soft| G{"Quiet?"}
-    G -->|Yes| H["persistDeletedAt calls saveQuietly"] --> I["Return or propagate error"]
+    B -->|Active or dirty deletion timestamp| G{"Quiet?"}
+    G -->|Yes| H["persistDeletedAt sets the timestamp and saves dirty attributes via saveQuietly"] --> I["Return or propagate error"]
     G -->|No| J["Install the first afterDelete handler and call the inherited delete"]
-    J --> K["Lucid beforeDelete and adapter; saveSoftDelete calls save"]
+    J --> K["Lucid beforeDelete and adapter; saveSoftDelete sets the timestamp and calls save with dirty attributes"]
     K --> L["Normalize $isDeleted before application afterDelete hooks"] --> I
     J -->|Failure| I
     K -->|Failure| I

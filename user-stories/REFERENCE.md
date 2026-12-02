@@ -2,7 +2,7 @@
 
 ## Source baseline and scope
 
-Reviewed source baseline: [`7970f27daa313cd865345aff357517bb44748bad`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/7970f27daa313cd865345aff357517bb44748bad). The capability inventory covers the production package; the 13 existing Demo stories are reconciled as examples, not package capabilities. The catalogue also retains the account and group recovery journeys in the embedded examples.
+Reviewed source baseline: [`12f3008589a27914d6d45e276a7e62980d15e246`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/12f3008589a27914d6d45e276a7e62980d15e246). The capability inventory covers the production package; the 13 existing Demo stories are reconciled as examples, not package capabilities. The catalogue also retains the account and group recovery journeys in the embedded examples.
 
 ## Roles and product boundary
 

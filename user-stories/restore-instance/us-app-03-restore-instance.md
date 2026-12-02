@@ -13,7 +13,7 @@ As application code using a `withSoftDeletes` model, I want to clear a deleted m
 
 - Both restore methods require a persisted model. It rejects with `E_MODEL_NOT_PERSISTED` when unsaved and `E_MODEL_FORCE_DELETED` when Lucid marks the instance physically deleted.
 - A persisted non-local model whose loaded attributes omit `deletedAt` is rejected with `E_MODEL_UNKNOWN_DELETION_STATE`; load the column or [refresh the instance](../integration/us-app-13-refresh-instance.md) before attempting restoration.
-- An active instance is returned without a write. A trashed instance sets `deletedAt` to `null` through `persistDeletedAt()`. `restore()` uses `save()` and runs Lucid save hooks. `restoreQuietly()` uses `saveQuietly()` and skips model hooks. Both return the same instance.
+- An active instance is returned without a write. A trashed instance sets `deletedAt` to `null` through `persistDeletedAt()`. `restore()` uses `save()` and runs Lucid save hooks. `restoreQuietly()` uses `saveQuietly()` and skips model hooks. Both return the same instance. A restore save also persists other dirty attributes and applies configured automatic timestamps and column preparation. An active no-op leaves dirty attributes unsaved.
 - On write or hook failure, the error propagates; the previous timestamp is reinstated only if Lucid's saved-original state has not advanced. A post-write hook can fail after the restoration was written. A caller rollback does not rewind the retained model instance, so discard or refresh it before reuse.
 - A unique constraint conflict can prevent restoration when an active row already owns a unique value; resolve the conflict before retrying.
 
@@ -25,7 +25,7 @@ flowchart TD
     B --> C{"Known persisted deletion state?"}
     C -->|No| D["Receive the specific state error"]
     C -->|Yes and active| E["Return unchanged"]
-    C -->|Yes and trashed| F["Save deletedAt as null"]
+    C -->|Yes and trashed| F["Save deletedAt as null along with other dirty attributes"]
     F --> G{"Write succeeds?"}
     G -->|No| H["Resolve error or uniqueness conflict; reload before retry"]
     G -->|Yes| I["Ordinary model queries can find the row"]
@@ -41,7 +41,7 @@ flowchart TD
     B -->|No| C["Throw E_MODEL_NOT_PERSISTED, E_MODEL_FORCE_DELETED, or E_MODEL_UNKNOWN_DELETION_STATE"]
     B -->|Yes| D{"Resolved deletion state?"}
     D -->|Active| E["Return this"]
-    D -->|Trashed| F["persistDeletedAt with deletedAt null"]
+    D -->|Trashed| F["persistDeletedAt sets deletedAt to null; Lucid saves dirty attributes"]
     F --> S{"Skip hooks?"}
     S -->|No| G["model.save()"] --> H
     S -->|Yes| Q["model.saveQuietly()"] --> H{"Write or hook error?"}
