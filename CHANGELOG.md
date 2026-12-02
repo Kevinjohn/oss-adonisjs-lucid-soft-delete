@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-02
+
 ### Fixed
 
 - Make the saved soft-delete state available in `afterDelete` hooks and skip writes when a
