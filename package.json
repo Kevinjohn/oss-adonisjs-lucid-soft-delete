@@ -57,7 +57,8 @@
   "c8": {
     "reporter": [
       "text",
-      "html"
+      "html",
+      "lcov"
     ],
     "exclude": [
       "tests/**",
