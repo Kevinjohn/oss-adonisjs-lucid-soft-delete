@@ -85,6 +85,9 @@ Knex builder at `query.knexQuery._single.table` so deleted rows do not consume e
 Knex builders own the selected mode. A fresh outer builder inherits the mode from the inner
 builder unless the outer builder has a mode of its own. The scope uses a copy of the inner query
 to apply the predicate so that clones of the outer query can change modes independently.
+The copy carries its source builder and mode under the global
+`Symbol.for('@kevinjohn/adonisjs-lucid-soft-delete/group-limit-scope')` key, so another copy of
+the package in the same process refreshes it after a mode change.
 The scope reads the inner builder's table alias when qualifying `deletedAt`.
 The package detects that path from the inner builder's raw window projection, without rendering a
 clone or matching bound data. This depends on Lucid/Knex internals and is covered by group-limit tests.

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- Refresh SQL previews of group-limited relations after a mode change when another copy of the
+  package in the same process applied the scope.
+
 ## 0.8.0 - 2026-12-02
 
 ### Fixed

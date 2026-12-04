@@ -216,3 +216,9 @@ This log records implementation decisions made during and after the delivery of 
 - **Decision:** Export the model mixin as `withSoftDeletes` in the next release and retain the existing public type names. Use the [Unreleased upgrade example](../../CHANGELOG.md#unreleased) to update model imports and composition calls.
 - **Reason:** Match AdonisJS mixin naming while the package is in pre-release. The `v0.4.0` archive still exposes `SoftDeletes`.
 - **Evidence:** `tests/package_exports.spec.ts` checks the built exports. The [installed-consumer fixture](../../examples/app/) compiles and exercises models composed with the renamed mixin.
+
+## 2026-12-04: Keep group-limit scope state on the scoped inner builder
+
+- **Decision:** Store the group-limit scope's source builder and mode on the scoped inner Knex builder under the global `Symbol.for('@kevinjohn/adonisjs-lucid-soft-delete/group-limit-scope')` key, replacing a module-level `WeakMap`. The value shape (`{ source, mode }`) is shared across package copies like the mode and wrapper keys, so changing it is a cross-copy protocol change.
+- **Reason:** The query builder wrapper is registered once per process under a global key, so it can belong to a different copy of the package than the model's fetch hook. A module map hid one copy's scope from the other, and SQL previews of group-limited relations kept the old filter after a mode change (#359).
+- **Evidence:** `tests/group_limit.spec.ts` scopes a group-limited query through a second instance of `src/scope.ts` and checks the stored mode, the preview after `onlyTrashed()`, the executed rows and clone independence.
