@@ -216,3 +216,9 @@ This log records implementation decisions made during and after the delivery of 
 - **Decision:** Export the model mixin as `withSoftDeletes` in the next release and retain the existing public type names. Use the [Unreleased upgrade example](../../CHANGELOG.md#unreleased) to update model imports and composition calls.
 - **Reason:** Match AdonisJS mixin naming while the package is in pre-release. The `v0.4.0` archive still exposes `SoftDeletes`.
 - **Evidence:** `tests/package_exports.spec.ts` checks the built exports. The [installed-consumer fixture](../../examples/app/) compiles and exercises models composed with the renamed mixin.
+
+## 2026-12-04: Run the example app's tests only in the latest-peer consumer run
+
+- **Decision:** The example app's tests assert rows with `dbAssertions` from `@adonisjs/lucid/plugins/db`. The installed-consumer gate runs them only in its latest-peer mode; the minimum-peer mode drops `tests/` and `bin/test.ts` before compiling the app and skips `ace test`.
+- **Reason:** Lucid exports `./plugins/db` from 22.4.0; the minimum-peer mode installs the 22.0.0 floor. Raising the peer floor to run example tests would lock out users on 22.0 to 22.3. Owner decision (#363).
+- **Evidence:** `bin/helpers/consumer/consumer_app.ts`; the package's own suite still runs against the minimum peers in the `min-peers` job.
