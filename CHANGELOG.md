@@ -37,6 +37,8 @@ The next release is a 0.x minor (0.9.0): it contains breaking changes for call s
 - Save `restore()` and `restoreQuietly()` on a model loaded trashed whose `deletedAt` was set to
   `null` in memory. They used to resolve without a write, leaving the row trashed and other edits
   unsaved.
+- Refresh SQL previews of group-limited relations after a mode change when another copy of the
+  package in the same process applied the scope.
 
 ## 0.8.0 - 2026-12-02
 
