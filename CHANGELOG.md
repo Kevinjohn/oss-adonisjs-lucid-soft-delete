@@ -20,6 +20,10 @@ The next release is a 0.x minor (0.9.0): it contains breaking changes for call s
   locked fetch inside a transaction.
 - Document that Lucid's `lockForUpdate()` rejects a trashed instance with `E_MODEL_DELETED`, and
   how to lock and restore a trashed row with `withTrashed()` inside a transaction.
+- **Behaviour change:** a `deletedAt` date-time column declared on the composed superclass keeps
+  its options (for example `serializeAs: null`); the mixin used to replace them. An inherited
+  plain `@column()` declaration becomes a date-time column that keeps its `columnName` and
+  `serializeAs`.
 
 ### Fixed
 

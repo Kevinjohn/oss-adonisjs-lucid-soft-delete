@@ -89,7 +89,9 @@ declare deletedAt: DateTime | null
 
 `serializeAs` controls only serialized output. The default serialized key is the model property name (`deletedAt`), even when `columnName` is `removed_at`. `trashed` is a computed getter and is not serialized as a column by default. A query projection that omits `deletedAt` must load it before `restore()`; see [restore](#restore).
 
-Redeclaring the `deletedAt` decorator, for example to add the [UTC ISO serializer](../recipes/index.md#map-a-custom-deletion-column-and-serialize-utc-iso), replaces the whole column definition, so the column name and serialized key fall back to the naming strategy defaults. Repeat any `columnName` or `serializeAs` option from the original declaration in the new decorator.
+A composed schema class that already declares `deletedAt`, such as a generated schema, keeps its date-time column with every option, including `columnName`, `serializeAs` and a custom `consume`. A plain `@column()` declaration becomes a date-time column that keeps its `columnName` and `serializeAs`.
+
+Redeclaring the `deletedAt` decorator on the final model, for example to add the [UTC ISO serializer](../recipes/index.md#map-a-custom-deletion-column-and-serialize-utc-iso), replaces the whole column definition, so the column name and serialized key fall back to the naming strategy defaults. Repeat any `columnName` or `serializeAs` option from the original declaration in the new decorator.
 
 ### `trashed`
 
