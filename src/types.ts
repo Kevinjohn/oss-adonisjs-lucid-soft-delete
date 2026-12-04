@@ -60,6 +60,7 @@ export interface SoftDeletesInstance {
   readonly $forceDelete: boolean
   /**
    * Clears the deletion timestamp of a persisted instance through the normal save hooks.
+   * A trashed row whose `deletedAt` was set to null in memory is saved.
    *
    * @example
    * ```ts
@@ -69,6 +70,7 @@ export interface SoftDeletesInstance {
   restore(): Promise<this>
   /**
    * Clears the deletion timestamp of a persisted instance without running model hooks.
+   * A trashed row whose `deletedAt` was set to null in memory is saved.
    *
    * @example
    * ```ts

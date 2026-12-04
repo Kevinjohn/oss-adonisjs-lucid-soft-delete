@@ -23,6 +23,7 @@ type DeletionState =
   | { kind: 'persisted_active' }
   | { kind: 'persisted_trashed_clean' }
   | { kind: 'persisted_trashed_dirty' }
+  | { kind: 'persisted_restore_pending' }
   | { kind: 'unknown_projection' }
   | { kind: 'force_deleted' }
 
@@ -70,13 +71,24 @@ export function hasDeletionTime(model: LifecycleModel): boolean {
   return model.deletedAt !== null && model.deletedAt !== undefined
 }
 
+/** A cleared deletedAt is unsaved when the row was loaded trashed, or loaded without the column. */
+function hasPendingRestore(model: LifecycleModel): boolean {
+  if (!Object.hasOwn(model.$dirty, 'deletedAt')) return false
+  const original = model.$original.deletedAt
+  return original === undefined ? !model.$isLocal : original !== null
+}
+
 function resolveDeletionState(model: LifecycleModel): DeletionState {
   if (!model.$isPersisted) return { kind: 'unpersisted' }
   if (model.$isDeleted) return { kind: 'force_deleted' }
   if (!model.$isLocal && !Object.hasOwn(model.$attributes, 'deletedAt')) {
     return { kind: 'unknown_projection' }
   }
-  if (!hasDeletionTime(model)) return { kind: 'persisted_active' }
+  if (!hasDeletionTime(model)) {
+    return hasPendingRestore(model)
+      ? { kind: 'persisted_restore_pending' }
+      : { kind: 'persisted_active' }
+  }
   return Object.hasOwn(model.$dirty, 'deletedAt')
     ? { kind: 'persisted_trashed_dirty' }
     : { kind: 'persisted_trashed_clean' }
@@ -158,6 +170,7 @@ async function resolveDeleteOperation(
   switch (state.kind) {
     case 'persisted_active':
     case 'persisted_trashed_dirty':
+    case 'persisted_restore_pending':
       return { kind: 'soft' }
     case 'persisted_trashed_clean':
       return { kind: 'skip' }
@@ -233,6 +246,7 @@ export async function restoreModel<T extends LifecycleModel>(
       throw new E_MODEL_UNKNOWN_DELETION_STATE()
     case 'persisted_trashed_clean':
     case 'persisted_trashed_dirty':
+    case 'persisted_restore_pending':
       await persistDeletedAt(model, { deletedAt: null, skipHooks })
       return model
     case 'persisted_active':
