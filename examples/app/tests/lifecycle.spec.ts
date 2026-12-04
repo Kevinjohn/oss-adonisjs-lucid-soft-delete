@@ -70,7 +70,10 @@ test.group('Installed transactional lifecycle', (group) => {
   })
   for (const action of actions) {
     for (const outcome of ['commit', 'rollback', 'policyReject'] as const) {
-      test(`${action} with caller bookkeeping: ${outcome}`, async ({ assert, db: dbAssert }) => {
+      test(`${action} and caller bookkeeping succeed or fail together: ${outcome}`, async ({
+        assert,
+        db: dbAssert,
+      }) => {
         const { selected, other, child, otherChild } = await seed()
         const restoring = action === 'instanceRestore' || action === 'builderRestore'
         if (restoring) await selected.delete()
