@@ -41,6 +41,25 @@ test.group('Query builder patch', () => {
     assert.deepEqual(Reflect.ownKeys(ChildBuilder.prototype), ['constructor'])
   })
 
+  test('a second package copy keeps the first copy wrappers and macros', async ({ assert }) => {
+    class IsolatedBuilder extends Builder {}
+    extendModelQueryBuilder(IsolatedBuilder)
+    const prototype = IsolatedBuilder.prototype as unknown as Record<PropertyKey, unknown>
+    const first = new Map(Reflect.ownKeys(prototype).map((key) => [key, prototype[key as string]]))
+    const copy = new URL('../src/bindings/model_query_builder.ts?copy=1', import.meta.url).href
+    const second = (await import(copy)) as {
+      extendModelQueryBuilder: typeof extendModelQueryBuilder
+    }
+    assert.notStrictEqual(second.extendModelQueryBuilder, extendModelQueryBuilder)
+
+    second.extendModelQueryBuilder(IsolatedBuilder)
+
+    assert.deepEqual(Reflect.ownKeys(prototype), [...first.keys()])
+    for (const [key, value] of first) {
+      assert.strictEqual(prototype[key as string], value, `${String(key)} changed`)
+    }
+  })
+
   test('a failure preparing the second wrapper leaves a clean prototype and allows retry', ({
     assert,
   }) => {
@@ -127,24 +146,15 @@ test.group('Query builder patch', () => {
     assert.property(target, 'forceDelete')
   })
 
-  test('subclass overrides retain their behavior and preserve mode, aliases and read scope', async ({
+  test('subclass overrides retain their behavior and preserve mode and aliased read scope', async ({
     assert,
   }) => {
     class CustomBuilder extends ModelQueryBuilder {
       flagsApplied = 0
-      aliasWrites = 0
       whereApplied = 0
 
       protected override applyQueryFlags(clone: ModelQueryBuilder) {
         this.flagsApplied++
-        let currentAlias: string | undefined
-        Object.defineProperty(clone, 'tableAlias', {
-          get: () => currentAlias,
-          set: (alias: string | undefined) => {
-            currentAlias = alias
-            this.aliasWrites++
-          },
-        })
         super.applyQueryFlags(clone)
       }
 
@@ -168,13 +178,10 @@ test.group('Query builder patch', () => {
     setSoftDeletesMode(query, 'only')
     query.where('username', 'karen-page')
     query.from('users as aliases')
-    Object.assign(query, { tableAlias: 'aliases' })
 
     const clone = query.clone()
     assert.equal(query.flagsApplied, 1)
-    assert.equal(query.aliasWrites, 1)
     assert.equal(getSoftDeletesMode(clone), 'only')
-    assert.propertyVal(clone, 'tableAlias', 'aliases')
 
     applyScope(query)
     const rows = await query.exec()

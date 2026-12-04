@@ -6,9 +6,9 @@ Examples below use `Record` for a model composed with `withSoftDeletes`, and `db
 
 ## `withTrashed`, `onlyTrashed`, or `softDelete` is missing
 
-**Likely cause:** The provider has not booted, the model does not use the mixin, or the installed package version is incompatible with the project's AdonisJS/Lucid versions. A `deletedAt` column by itself does not install model scopes or builder macros.
+**Likely cause:** The model does not use the mixin, or the installed package version is incompatible with the project's AdonisJS/Lucid versions. A `deletedAt` column by itself does not install model scopes or builder macros.
 
-**Check:** Confirm that `@kevinjohn/adonisjs-lucid-soft-delete/lucid_soft_delete_provider` is listed under `providers` in `adonisrc.ts`, and that the model extends `compose(BaseModel, withSoftDeletes)`. The provider registers the builder macros during `boot()`.
+**Check:** Confirm that `@kevinjohn/adonisjs-lucid-soft-delete/lucid_soft_delete_provider` is listed under `providers` in `adonisrc.ts`, and that the model extends `compose(BaseModel, withSoftDeletes)`. Composing a model with the mixin registers the builder macros and prototype wrappers on Lucid's `ModelQueryBuilder`; the provider registers the same extensions during `boot()`.
 
 **Correction:** Register the provider (or run the package's configure command), and compose the model with the mixin:
 
@@ -30,11 +30,23 @@ export default class Record extends compose(BaseModel, withSoftDeletes) {
 }
 ```
 
-Then restart the application so its provider boot sequence runs again. `withTrashed()` and `onlyTrashed()` are available on model queries; builder lifecycle methods such as `softDelete()`, `restore()`, and `forceDelete()` also require the provider macros.
+Then restart the application so its provider boot sequence runs again. `withTrashed()` and `onlyTrashed()` are available on model queries; builder lifecycle methods such as `softDelete()`, `restore()`, and `forceDelete()` are registered once a model composes the mixin.
 
 **Expected result:** A normal model query returns rows with `deleted_at IS NULL`; `Record.withTrashed()` includes both states, and `Record.onlyTrashed()` returns rows with a deletion timestamp.
 
 Source and tests: [provider](../../providers/lucid_soft_delete_provider.ts), [model builder bindings](../../src/bindings/model_query_builder.ts), [model API tests](../../tests/model.spec.ts), [builder macro check tests](../../tests/builder_macro_check.spec.ts).
+
+## A query rejects with `E_PACKAGE_VERSION_MISMATCH`
+
+**Likely cause:** Two versions of the package are installed. A model composed with `withSoftDeletes` from one version is queried through the provider or `extendModelQueryBuilder` from another, for example when a workspace package that exports models pins a different version. The versions keep read modes and scope state in different shapes, so a write could otherwise run without the selected mode and delete active rows. This version's provider and `extendModelQueryBuilder` reject a model from another version. A provider from 0.8.0 or earlier has no check: it cannot detect a model from a newer version, and its writes can still use the wrong mode. Only one installed copy per Lucid instance is supported.
+
+**Check:** List the installed copies, for example with `pnpm why @kevinjohn/adonisjs-lucid-soft-delete`. The error message names the model. Reads, `withTrashed()`, `onlyTrashed()`, builder lifecycle macros, relation sub-queries, and instance updates and deletes on that model reject before any SQL is sent.
+
+**Correction:** Install one version of the package for the application and every package that exports soft-delete models, then reinstall dependencies and restart the application.
+
+**Expected result:** A single installed copy composes the models and registers the builder macros, and queries run normally.
+
+Source and tests: [version check](../../src/guard.ts), [version handshake tests](../../tests/guard.spec.ts).
 
 ## Queries fail because `deleted_at` is missing or uses the wrong column
 
@@ -178,6 +190,32 @@ If the instance was never saved, persist it before a lifecycle operation where t
 
 Source and tests: [restore guards and refresh behavior](../../src/mixin.ts), [error definitions](../../src/errors.ts), [lifecycle guard tests](../../tests/lifecycle.spec.ts), [refresh scope tests](../../tests/scope.spec.ts).
 
+## `lockForUpdate()` rejects a trashed instance with `E_MODEL_DELETED`
+
+**Likely cause:** Lucid's `lockForUpdate()` re-reads the row with `Record.query({ client: trx }).forUpdate()`. That query keeps the default soft-delete filter, so it finds no trashed row and rejects with Lucid's `E_MODEL_DELETED` without calling the callback. Only `refresh()` re-reads with trashed rows included.
+
+**Check:** Confirm the instance is trashed (`record.trashed`) and that the row still exists with `Record.query().withTrashed().where('id', recordId).first()`.
+
+**Correction:** Lock the row yourself with `withTrashed()` inside a transaction and act on the locked instance:
+
+```ts
+// Contextual fragment: `recordId` identifies a trashed row.
+await Record.transaction(async (trx) => {
+  const locked = await Record.query({ client: trx })
+    .withTrashed()
+    .where('id', recordId)
+    .forUpdate()
+    .firstOrFail()
+  await locked.restore()
+})
+```
+
+SQLite has no row locks; Knex leaves `forUpdate()` out of its SQL there.
+
+**Expected result:** The transaction holds the row lock on PostgreSQL and MySQL, and the locked instance restores. `lockForUpdate()` on an active instance keeps working as in Lucid.
+
+Source and tests: [refresh and fetch hooks](../../src/mixin.ts), [lockForUpdate scope test](../../tests/scope.spec.ts).
+
 ## Restore fails on a unique value; a PostgreSQL transaction stays aborted
 
 **Likely cause:** A different active row now uses a value protected by a unique constraint. Restoring sets the old row's deletion timestamp to `NULL`, so the database correctly rejects the duplicate. In PostgreSQL, a statement error aborts the current transaction; later statements fail until it is rolled back.
@@ -250,6 +288,28 @@ This marks the selected active related rows as trashed and leaves pivot rows int
 **Expected result:** The lifecycle macro operates on related model rows selected through the parent relation; the pivot table is not mistaken for the model table, and its foreign-key references are preserved.
 
 Source and tests: [relation lifecycle guard](../../src/bindings/model_query_builder.ts), [builder lifecycle relation tests](../../tests/builder_lifecycle.spec.ts).
+
+## A bulk lifecycle write rejects a join, group by, having or union
+
+**Likely cause:** Builder `softDelete()`, `restore()` and `forceDelete()` without `{ receipt: true }` reject joins, `groupBy()`, `having()` and unions with `E_LIFECYCLE_WRITE_UNSUPPORTED` before any statement. Knex drops a join from an update on PostgreSQL and SQLite, rewrites a PostgreSQL delete join with equality operators, and drops group by and union from every update or delete, so the write would change different rows on each database.
+
+**Check:** Look for `join()`, `leftJoin()`, `joinRaw()`, `groupBy()`, `having()`, `union()` or `unionAll()` on the builder, including clauses added by a shared query helper or a model scope.
+
+**Correction:** Express the filter as a sub-query on the model's own table, for example through a relation with `whereHas()`:
+
+```ts
+// Contextual fragment: Post.restoreRequests is a has-many relation.
+await Post.query()
+  .onlyTrashed()
+  .whereHas('restoreRequests', (requests) => requests.where('approved', true))
+  .restore()
+```
+
+Or select the IDs with the joined read first, then write by those IDs with a plain builder.
+
+**Expected result:** The write changes only the rows the filter selects, on every supported database.
+
+Source and tests: [count-mode query checks](../../src/bindings/model_query_builder.ts), [builder lifecycle tests](../../tests/builder_lifecycle.spec.ts).
 
 ## A receipt call is rejected or throws E_BULK_RECEIPT_DIVERGED
 
