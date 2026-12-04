@@ -584,6 +584,96 @@ test.group('Soft-delete lifecycle', (group) => {
     assert.isFalse(record.$isDirty)
   })
 
+  test('restores a fetched trashed model whose deletedAt was cleared in memory', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+
+    for (const [method, expectedEvents] of [
+      ['restore', ['beforeUpdate', 'beforeSave', 'afterUpdate', 'afterSave']],
+      ['restoreQuietly', []],
+    ] as const) {
+      const seeded = await seedRecord(`cleared-${method}`)
+      await seeded.delete()
+      const record = (await LifecycleRecord.withTrashed()
+        .where('id', seeded.id)
+        .firstOrFail()) as LifecycleRecord
+      LifecycleRecord.events = []
+      record.merge({ username: `renamed-${method}`, deletedAt: null })
+
+      assert.strictEqual(await record[method](), record)
+
+      assert.deepEqual(LifecycleRecord.events, expectedEvents)
+      assert.isFalse(record.$isDirty)
+      const stored = await db.from('users').where('id', seeded.id).firstOrFail()
+      assert.isNull(stored.deleted_at)
+      assert.equal(stored.username, `renamed-${method}`)
+    }
+  })
+
+  test('restores a fetched projection whose deletedAt was set to null', async ({ assert }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const seeded = await seedRecord('cleared-projection')
+    await seeded.delete()
+    const projected = (await LifecycleRecord.withTrashed()
+      .select('id')
+      .where('id', seeded.id)
+      .firstOrFail()) as LifecycleRecord
+    projected.deletedAt = null
+
+    await projected.restore()
+
+    const stored = await db.from('users').where('id', seeded.id).firstOrFail()
+    assert.isNull(stored.deleted_at)
+  })
+
+  test('restores a locally trashed model whose deletedAt was cleared in memory', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const record = await seedRecord('local-trashed-cleared')
+    await record.delete()
+    record.merge({ username: 'renamed-local-trashed', deletedAt: null })
+    LifecycleRecord.events = []
+
+    assert.strictEqual(await record.restore(), record)
+
+    assert.deepEqual(LifecycleRecord.events, [
+      'beforeUpdate',
+      'beforeSave',
+      'afterUpdate',
+      'afterSave',
+    ])
+    assert.isFalse(record.$isDirty)
+    const stored = await db.from('users').where('id', record.id).firstOrFail()
+    assert.isNull(stored.deleted_at)
+    assert.equal(stored.username, 'renamed-local-trashed')
+  })
+
+  test('keeps a cleared deletedAt on a locally saved model a no-op restore', async ({ assert }) => {
+    const statements: string[] = []
+    const db = await createDatabase((event) => statements.push(event.sql))
+    await createTables(db)
+    const record = await seedRecord('local-cleared')
+    record.merge({ username: 'unsaved-local', deletedAt: null })
+    assert.property(record.$dirty, 'deletedAt')
+    statements.length = 0
+
+    assert.strictEqual(await record.restore(), record)
+
+    assert.deepEqual(
+      statements.filter((sql) => /^update\b/i.test(sql)),
+      []
+    )
+    assert.deepEqual(LifecycleRecord.events, [])
+    assert.equal(record.$dirty.username, 'unsaved-local')
+    const stored = await db.from('users').where('id', record.id).firstOrFail()
+    assert.equal(stored.username, 'local-cleared')
+  })
+
   test('deleteQuietly soft-deletes without hooks and remains restorable', async ({ assert }) => {
     const db = await createDatabase()
     await createTables(db)
@@ -667,6 +757,29 @@ test.group('Soft-delete lifecycle', (group) => {
 
     assert.deepEqual(statements, [])
     assert.isTrue(record.$isDeleted)
+  })
+
+  test('restore acts on the loaded state after a concurrent purge', async ({ assert }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const seeded = await seedRecord('purged-after-load')
+    await seeded.delete()
+    const loaded = (await LifecycleRecord.withTrashed()
+      .where('id', seeded.id)
+      .firstOrFail()) as LifecycleRecord
+    await db.from('users').where('id', seeded.id).delete()
+    LifecycleRecord.events = []
+
+    assert.strictEqual(await loaded.restore(), loaded)
+
+    assert.deepEqual(LifecycleRecord.events, [
+      'beforeUpdate',
+      'beforeSave',
+      'afterUpdate',
+      'afterSave',
+    ])
+    assert.isFalse(loaded.trashed)
+    assert.isNull(await db.from('users').where('id', seeded.id).first())
   })
 
   test('restore advances updatedAt', async ({ assert }) => {

@@ -2,8 +2,41 @@
 
 ## Unreleased
 
+The next release is a 0.x minor (0.9.0): it contains breaking changes for call shapes that already read or wrote the wrong rows.
+
+### Changed
+
+- **Breaking:** `withTrashed()`, `onlyTrashed()` and `disableIgnore()` reject a builder passed to a
+  sub-query callback (`where`, `whereIn`, `whereExists`, `union` and the like) with
+  `E_NESTED_READ_MODE`. The mode was ignored there, so `forceDelete()` could
+  delete active rows.
+- **Breaking:** builder `softDelete()`, `restore()` and `forceDelete()` without `{ receipt: true }` reject joins, group by, having and union with `E_LIFECYCLE_WRITE_UNSUPPORTED`. PostgreSQL and SQLite dropped the join and wrote every matching row.
+- A `beforeDelete`, `beforeUpdate` or `beforeSave` hook that force-deletes the same instance during
+  its soft delete now rejects with the new `E_NESTED_FORCE_DELETE` (`errors.NestedForceDeleteException`)
+  before the physical delete. It used to delete the row and then reject. Force deletes from
+  `afterDelete` keep working.
+- Document that instance `delete()` and `restore()` act on the loaded state and follow Lucid's
+  last-writer-wins save without re-checking the row, and show how to confirm a restore with a
+  locked fetch inside a transaction.
+- Document that Lucid's `lockForUpdate()` rejects a trashed instance with `E_MODEL_DELETED`, and
+  how to lock and restore a trashed row with `withTrashed()` inside a transaction.
+- **Behaviour change:** a `deletedAt` date-time column declared on the composed superclass keeps
+  its options (for example `serializeAs: null`); the mixin used to replace them. An inherited
+  plain `@column()` declaration becomes a date-time column that keeps its `columnName` and
+  `serializeAs`.
+
 ### Fixed
 
+- This version's provider and `extendModelQueryBuilder` reject a model composed by another package
+  version with `E_PACKAGE_VERSION_MISMATCH` instead of running the write in default mode. A
+  provider from 0.8.0 or earlier cannot detect a newer model; install one copy.
+- Composing a model with `withSoftDeletes` registers the query builder extensions, so relation
+  sub-queries and clones keep the soft-delete filter when the provider is not registered.
+- Keep the first registered copy's query builder macros when a second copy of the package
+  registers, as its wrappers already were.
+- Save `restore()` and `restoreQuietly()` on a model loaded trashed whose `deletedAt` was set to
+  `null` in memory. They used to resolve without a write, leaving the row trashed and other edits
+  unsaved.
 - Refresh SQL previews of group-limited relations after a mode change when another copy of the
   package in the same process applied the scope.
 

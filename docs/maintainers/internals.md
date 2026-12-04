@@ -35,6 +35,7 @@ code-named aliases. Keep those imports stable. The `./types/*` wildcard remains 
 declaration entry point. Add an alias only for a concrete compatibility need.
 
 The provider owns the Lucid query-builder type declarations and installs the macros during boot.
+`withSoftDeletes()` installs the same macros and wrappers when a model composes the mixin.
 The `./types/querybuilder` subpath forwards the declarations for consumers, including standalone
 `./bindings` imports.
 
@@ -54,9 +55,13 @@ cover inherited overrides, hook re-entry and force-delete intent.
 
 Lucid 22 clones model query builders through `ModelQueryBuilder.clone()` and calls the protected
 `applyQueryFlags()` method on the clone (`node_modules/@adonisjs/lucid/build/src/orm/query_builder/index.js`).
-The provider wraps that method to preserve the soft-delete mode. The same registration wraps
+`extendModelQueryBuilder()` wraps that method to preserve the soft-delete mode; both
+`withSoftDeletes()` and the provider call it, and a second call changes nothing. The same
+registration wraps
 `ModelQueryBuilder.prototype.applyWhere()`. A subclass reuses inherited wrappers, and registration
 restores the original prototype properties if either a wrapper or macro fails to install.
+The first package copy to register keeps both its wrappers and its macros; a later copy skips
+every property that carries the global marker.
 For relation subqueries on models with the mixin, the wrapper adds the soft-delete filter before
 Lucid flushes the where stack. Every way Lucid renders a sub-query
 (`toKnex()` for `select` and `whereExists`, `toSQL()` for `has` with an operator) passes through
@@ -120,8 +125,10 @@ Receipt validation also checks Lucid's deferred `groupConstraints` before clonin
 and Lucid's relation-builder clones omit them. Rejecting either constraint prevents a receipt write
 from silently widening its target selection.
 
-Count-mode writes read the same `groupConstraints` and the Knex `_single.limit` and `_single.offset`
-fields. `HasOneQueryBuilder.applyConstraints()` and `BelongsToQueryBuilder.applyConstraints()` add
+Count-mode writes first reject the Knex `join`, `group`, `having` and `union` statement
+groupings, which Knex drops or rewrites per dialect in an update or delete. They then read the
+same `groupConstraints` and the Knex `_single.limit` and `_single.offset` fields.
+`HasOneQueryBuilder.applyConstraints()` and `BelongsToQueryBuilder.applyConstraints()` add
 `limit(1)` for select actions only, so a builder rendered with `toSQL()` before the write carries
 that limit. The guard accepts a limit of exactly `1` on a single-parent belongs-to builder when
 the relation's `localKey` is the related model's primary key and its FROM is the model table.

@@ -12,9 +12,9 @@ As an application developer, I want to register the package provider, add the nu
 ## Acceptance criteria
 
 - Ace configure adds the package provider to `adonisrc.ts`. Rerunning configuration keeps a single provider entry. After application startup, the provider's `boot()` imports Lucid's `ModelQueryBuilder` and calls `extendModelQueryBuilder`.
-- For standalone Lucid without the provider, import `extendModelQueryBuilder` from `@kevinjohn/adonisjs-lucid-soft-delete/bindings` and call it with Lucid’s `ModelQueryBuilder` before using builder macros and wrappers.
+- Composing `withSoftDeletes` calls `extendModelQueryBuilder` with Lucid’s `ModelQueryBuilder`, so standalone Lucid without the provider gets the builder macros and wrappers. A custom builder class can call `extendModelQueryBuilder` from `@kevinjohn/adonisjs-lucid-soft-delete/bindings` directly.
 - A soft-deletable table has a nullable timestamp column corresponding to the mixin's `deletedAt` column mapping.
-- Composing `withSoftDeletes` into the model installs Lucid fetch hooks and instance lifecycle methods for that model.
+- Composing `withSoftDeletes` into the model installs Lucid fetch hooks and instance lifecycle methods for that model, and registers the builder macros and wrappers once.
 - This package does not create application routes, authentication, authorization, migrations, or a user interface.
 
 ## User flow

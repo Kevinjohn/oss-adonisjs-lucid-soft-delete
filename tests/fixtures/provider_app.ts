@@ -8,6 +8,7 @@
  */
 
 import assert from 'node:assert/strict'
+import { isDeepStrictEqual } from 'node:util'
 import { Application } from '@adonisjs/core/app'
 import { Emitter } from '@adonisjs/core/events'
 import { LoggerFactory } from '@adonisjs/core/factories/logger'
@@ -22,6 +23,7 @@ const app = new Application(new URL('.', import.meta.url), {
 }).rcContents({
   providers: [() => import('../../providers/lucid_soft_delete_provider.ts')],
 })
+const describe = (target: object, key: PropertyKey) => Object.getOwnPropertyDescriptor(target, key)
 const macros = ['withTrashed', 'onlyTrashed', 'softDelete', 'restore', 'forceDelete'] as const
 
 for (const macro of macros) {
@@ -38,18 +40,26 @@ const db = new Database(
 )
 BaseModel.useAdapter(db.modelAdapter())
 
-export default class Record extends compose(BaseModel, withSoftDeletes) {
-  @column({ isPrimary: true })
-  declare id: number
-}
-
 try {
   await app.init()
   await app.boot()
 
-  const builder = Record.query()
   for (const macro of macros) {
-    assert.equal(typeof builder[macro], 'function', `${macro} after app boot`)
+    assert.equal(typeof ModelQueryBuilder.prototype[macro], 'function', `${macro} after app boot`)
+  }
+
+  // Composing a model after boot registers again; the second registration changes nothing.
+  const prototype = ModelQueryBuilder.prototype as unknown as Record<PropertyKey, unknown>
+  const booted = new Map(Reflect.ownKeys(prototype).map((key) => [key, describe(prototype, key)]))
+  class SoftRecord extends compose(BaseModel, withSoftDeletes) {
+    static table = 'records'
+
+    @column({ isPrimary: true })
+    declare id: number
+  }
+  assert.deepEqual(Reflect.ownKeys(prototype), [...booted.keys()])
+  for (const [key, before] of booted) {
+    assert.ok(isDeepStrictEqual(describe(prototype, key), before), `${String(key)} changed`)
   }
 
   await db.connection().schema.createTable('records', (table) => {
@@ -58,17 +68,17 @@ try {
   })
   await db.table('records').insert({ id: 1, deleted_at: null })
 
-  assert.equal(await Record.query().where('id', 1).softDelete(), 1)
-  assert.deepEqual(await Record.query(), [])
-  const included = await Record.query().withTrashed().firstOrFail()
-  const trashed = await Record.query().onlyTrashed().firstOrFail()
+  assert.equal(await SoftRecord.query().where('id', 1).softDelete(), 1)
+  assert.deepEqual(await SoftRecord.query(), [])
+  const included = await SoftRecord.query().withTrashed().firstOrFail()
+  const trashed = await SoftRecord.query().onlyTrashed().firstOrFail()
   assert.equal(included.id, 1)
   assert.equal(trashed.id, 1)
-  assert.equal(await Record.query().where('id', 1).restore(), 1)
-  const restored = await Record.query().firstOrFail()
+  assert.equal(await SoftRecord.query().where('id', 1).restore(), 1)
+  const restored = await SoftRecord.query().firstOrFail()
   assert.equal(restored.id, 1)
-  assert.equal(await Record.query().where('id', 1).forceDelete(), 1)
-  assert.deepEqual(await Record.query().withTrashed(), [])
+  assert.equal(await SoftRecord.query().where('id', 1).forceDelete(), 1)
+  assert.deepEqual(await SoftRecord.query().withTrashed(), [])
 } finally {
   await db.manager.closeAll()
   await app.terminate()

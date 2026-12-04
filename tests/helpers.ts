@@ -172,6 +172,7 @@ export async function createTables(db: Database) {
     table.integer('user_id')
     table.timestamp('deleted_at', { useTz: true })
     table.timestamp('deletedAt', { useTz: true })
+    table.timestamp('removed_at', { useTz: true })
   })
 
   await createOwnedTable('profiles', (table) => {
