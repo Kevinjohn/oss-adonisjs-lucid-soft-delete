@@ -7,9 +7,19 @@
  * file that was distributed with this source code.
  */
 
+import type { LucidModel } from '@adonisjs/lucid/types/model'
+import { E_PACKAGE_VERSION_MISMATCH } from './errors.ts'
 import type { SoftDeletesModel } from './types.ts'
 
 export const SOFT_DELETES = Symbol.for('@kevinjohn/adonisjs-lucid-soft-delete')
+
+/**
+ * Version of the state this copy keeps under `Symbol.for` keys on models and query builders.
+ * Bump it, and rename those keys, whenever one of their shapes changes. Internal: not exported
+ * from the package root.
+ */
+export const PROTOCOL = Symbol.for('@kevinjohn/adonisjs-lucid-soft-delete/protocol')
+export const PROTOCOL_VERSION = 1
 
 /**
  * Reports whether a value carries the soft-delete marker that the `withSoftDeletes` mixin sets. A value
@@ -35,4 +45,16 @@ export function hasSoftDeletes<Model>(
   }
 
   return (model as { [SOFT_DELETES]?: unknown })[SOFT_DELETES] === true
+}
+
+/**
+ * Rejects a model carrying the soft-delete marker that another installed copy of this package
+ * composed, whose mode and scope state this copy's macros and wrappers cannot read.
+ *
+ * @throws E_PACKAGE_VERSION_MISMATCH if the model's protocol version differs or is missing.
+ */
+export function assertSameProtocol(model: LucidModel): void {
+  if ((model as { [PROTOCOL]?: unknown })[PROTOCOL] !== PROTOCOL_VERSION) {
+    throw new E_PACKAGE_VERSION_MISMATCH(model.name)
+  }
 }
