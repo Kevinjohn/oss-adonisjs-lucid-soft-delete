@@ -58,6 +58,10 @@ export type SoftDeletesModel = LucidModel & {
  * purged the row resolves and runs its save hooks. When the caller needs confirmation, lock the
  * row inside a transaction and act on that instance, or use builder `restore({ receipt: true })`.
  *
+ * Lucid's `lockForUpdate()` keeps the default filter, so it rejects a trashed instance with
+ * Lucid's `E_MODEL_DELETED` without calling its callback. Lock a trashed row with
+ * `withTrashed()` inside a transaction, as in the example, and restore that instance.
+ *
  * @example
  * ```ts
  * await User.transaction(async (trx) => {

@@ -11,6 +11,8 @@
 - Document that instance `delete()` and `restore()` act on the loaded state and follow Lucid's
   last-writer-wins save without re-checking the row, and show how to confirm a restore with a
   locked fetch inside a transaction.
+- Document that Lucid's `lockForUpdate()` rejects a trashed instance with `E_MODEL_DELETED`, and
+  how to lock and restore a trashed row with `withTrashed()` inside a transaction.
 
 ### Fixed
 

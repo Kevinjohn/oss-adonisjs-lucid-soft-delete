@@ -178,6 +178,32 @@ If the instance was never saved, persist it before a lifecycle operation where t
 
 Source and tests: [restore guards and refresh behavior](../../src/mixin.ts), [error definitions](../../src/errors.ts), [lifecycle guard tests](../../tests/lifecycle.spec.ts), [refresh scope tests](../../tests/scope.spec.ts).
 
+## `lockForUpdate()` rejects a trashed instance with `E_MODEL_DELETED`
+
+**Likely cause:** Lucid's `lockForUpdate()` re-reads the row with `Record.query({ client: trx }).forUpdate()`. That query keeps the default soft-delete filter, so it finds no trashed row and rejects with Lucid's `E_MODEL_DELETED` without calling the callback. Only `refresh()` re-reads with trashed rows included.
+
+**Check:** Confirm the instance is trashed (`record.trashed`) and that the row still exists with `Record.query().withTrashed().where('id', recordId).first()`.
+
+**Correction:** Lock the row yourself with `withTrashed()` inside a transaction and act on the locked instance:
+
+```ts
+// Contextual fragment: `recordId` identifies a trashed row.
+await Record.transaction(async (trx) => {
+  const locked = await Record.query({ client: trx })
+    .withTrashed()
+    .where('id', recordId)
+    .forUpdate()
+    .firstOrFail()
+  await locked.restore()
+})
+```
+
+SQLite has no row locks; Knex leaves `forUpdate()` out of its SQL there.
+
+**Expected result:** The transaction holds the row lock on PostgreSQL and MySQL, and the locked instance restores. `lockForUpdate()` on an active instance keeps working as in Lucid.
+
+Source and tests: [refresh and fetch hooks](../../src/mixin.ts), [lockForUpdate scope test](../../tests/scope.spec.ts).
+
 ## Restore fails on a unique value; a PostgreSQL transaction stays aborted
 
 **Likely cause:** A different active row now uses a value protected by a unique constraint. Restoring sets the old row's deletion timestamp to `NULL`, so the database correctly rejects the duplicate. In PostgreSQL, a statement error aborts the current transaction; later statements fail until it is rolled back.

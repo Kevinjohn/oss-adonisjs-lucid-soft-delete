@@ -434,6 +434,40 @@ test.group('Read scope', (group) => {
     assert.isNotNull(trashed.deletedAt)
   })
 
+  test('lockForUpdate keeps the default filter; a with-trashed locked fetch restores', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const trashed = await createUser('locked-trashed', { trashed: true })
+    let calls = 0
+
+    let error: unknown
+    try {
+      await trashed.lockForUpdate(async () => {
+        calls++
+      })
+    } catch (caught) {
+      error = caught
+    }
+
+    assert.equal((error as { code?: string } | undefined)?.code, 'E_MODEL_DELETED')
+    assert.equal(calls, 0)
+
+    const restored = await User.transaction(async (trx) => {
+      const locked = await User.query({ client: trx })
+        .withTrashed()
+        .where(User.primaryKey, trashed.id)
+        .forUpdate()
+        .firstOrFail()
+      return locked.restore()
+    })
+
+    assert.isFalse(restored.trashed)
+    const stored = await User.findOrFail(trashed.id)
+    assert.isNull(stored.deletedAt)
+  })
+
   test('refreshing a force-deleted instance raises Lucid’s missing-row error', async ({
     assert,
   }) => {
