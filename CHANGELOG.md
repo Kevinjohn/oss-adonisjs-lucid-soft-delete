@@ -6,8 +6,9 @@ The next release is a 0.x minor (0.9.0): it contains breaking changes for call s
 
 ### Fixed
 
-- Reject a model and query builder extensions from different package versions with
-  `E_PACKAGE_VERSION_MISMATCH` instead of running the write in default mode.
+- This version's provider and `extendModelQueryBuilder` reject a model composed by another package
+  version with `E_PACKAGE_VERSION_MISMATCH` instead of running the write in default mode. A
+  provider from 0.8.0 or earlier cannot detect a newer model; install one copy.
 
 ## 0.8.0 - 2026-12-02
 

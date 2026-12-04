@@ -21,8 +21,9 @@ import type { SoftDeletesConstructor } from './types.ts'
  * Composes a Lucid model with the soft-delete lifecycle and read filter.
  * Model fetch hooks exclude deleted rows by default. Register the provider for the
  * builder macros and prototype wrappers. Applications own authorisation and transactions.
- * The model, the provider and `extendModelQueryBuilder` must come from one installed version; a
- * mismatch rejects with `E_PACKAGE_VERSION_MISMATCH`.
+ * Install one copy of the package per Lucid instance. This version's provider and
+ * `extendModelQueryBuilder` reject a model from another version with `E_PACKAGE_VERSION_MISMATCH`;
+ * a provider from 0.8.0 or earlier has no check and cannot detect a newer model.
  *
  * @example
  * ```ts

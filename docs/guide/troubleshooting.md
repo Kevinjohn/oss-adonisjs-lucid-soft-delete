@@ -38,7 +38,7 @@ Source and tests: [provider](../../providers/lucid_soft_delete_provider.ts), [mo
 
 ## A query rejects with `E_PACKAGE_VERSION_MISMATCH`
 
-**Likely cause:** Two versions of the package are installed. A model composed with `withSoftDeletes` from one version is queried through the provider or `extendModelQueryBuilder` from another, for example when a workspace package that exports models pins a different version. The versions keep read modes and scope state in different shapes, so a write could otherwise run without the selected mode and delete active rows.
+**Likely cause:** Two versions of the package are installed. A model composed with `withSoftDeletes` from one version is queried through the provider or `extendModelQueryBuilder` from another, for example when a workspace package that exports models pins a different version. The versions keep read modes and scope state in different shapes, so a write could otherwise run without the selected mode and delete active rows. This version's provider and `extendModelQueryBuilder` reject a model from another version. A provider from 0.8.0 or earlier has no check: it cannot detect a model from a newer version, and its writes can still use the wrong mode. Only one installed copy per Lucid instance is supported.
 
 **Check:** List the installed copies, for example with `pnpm why @kevinjohn/adonisjs-lucid-soft-delete`. The error message names the model. Reads, `withTrashed()`, `onlyTrashed()`, builder lifecycle macros, relation sub-queries, and instance updates and deletes on that model reject before any SQL is sent.
 
