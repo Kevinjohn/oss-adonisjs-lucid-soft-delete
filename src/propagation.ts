@@ -13,7 +13,7 @@ type ApplyQueryFlags = (this: ScopedQuery, clone: ScopedQuery) => void
 
 const propagating = new WeakSet<ScopedQuery>()
 
-/** Preserve the visibility mode and table alias after Lucid copies its query flags. */
+/** Preserve the visibility mode after Lucid copies its query flags. */
 export function wrapModePropagation(original: ApplyQueryFlags): ApplyQueryFlags {
   return function (this: ScopedQuery, clone: ScopedQuery) {
     // An override can call a wrapped super method. Copy the final flags once per clone.
@@ -22,7 +22,6 @@ export function wrapModePropagation(original: ApplyQueryFlags): ApplyQueryFlags 
     try {
       original.call(this, clone)
       copySoftDeletesMode(this, clone)
-      clone.tableAlias = this.tableAlias
     } finally {
       propagating.delete(clone)
     }
