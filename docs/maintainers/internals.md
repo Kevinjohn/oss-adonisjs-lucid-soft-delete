@@ -35,6 +35,7 @@ code-named aliases. Keep those imports stable. The `./types/*` wildcard remains 
 declaration entry point. Add an alias only for a concrete compatibility need.
 
 The provider owns the Lucid query-builder type declarations and installs the macros during boot.
+`withSoftDeletes()` installs the same macros and wrappers when a model composes the mixin.
 The `./types/querybuilder` subpath forwards the declarations for consumers, including standalone
 `./bindings` imports.
 
@@ -54,7 +55,9 @@ cover inherited overrides, hook re-entry and force-delete intent.
 
 Lucid 22 clones model query builders through `ModelQueryBuilder.clone()` and calls the protected
 `applyQueryFlags()` method on the clone (`node_modules/@adonisjs/lucid/build/src/orm/query_builder/index.js`).
-The provider wraps that method to preserve the soft-delete mode. The same registration wraps
+`extendModelQueryBuilder()` wraps that method to preserve the soft-delete mode; both
+`withSoftDeletes()` and the provider call it, and a second call changes nothing. The same
+registration wraps
 `ModelQueryBuilder.prototype.applyWhere()`. A subclass reuses inherited wrappers, and registration
 restores the original prototype properties if either a wrapper or macro fails to install.
 For relation subqueries on models with the mixin, the wrapper adds the soft-delete filter before

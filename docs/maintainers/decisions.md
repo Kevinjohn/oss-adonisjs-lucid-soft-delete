@@ -216,3 +216,9 @@ This log records implementation decisions made during and after the delivery of 
 - **Decision:** Export the model mixin as `withSoftDeletes` in the next release and retain the existing public type names. Use the [Unreleased upgrade example](../../CHANGELOG.md#unreleased) to update model imports and composition calls.
 - **Reason:** Match AdonisJS mixin naming while the package is in pre-release. The `v0.4.0` archive still exposes `SoftDeletes`.
 - **Evidence:** `tests/package_exports.spec.ts` checks the built exports. The [installed-consumer fixture](../../examples/app/) compiles and exercises models composed with the renamed mixin.
+
+## 2026-12-04: Register the query builder extensions when a model composes the mixin
+
+- **Decision:** `withSoftDeletes()` calls `extendModelQueryBuilder(ModelQueryBuilder)`. The provider and the standalone `./bindings` call stay; registration is idempotent, so the second call changes no prototype property.
+- **Reason:** Without the provider, a composed model filtered root reads through its fetch hooks, but a plain parent's `whereHas()` and `withCount()` on a soft-deletable child, `clone()` modes and hook-appended ORs ran no package code and returned trashed rows without an error. A check inside the mixin's hooks cannot see those paths, so the mixin installs the patch instead of rejecting.
+- **Evidence:** `tests/fixtures/mixin_app.ts` (run by `tests/provider.spec.ts`) composes models in a process that never boots the provider; `tests/fixtures/provider_app.ts` checks that composing after provider boot leaves every prototype descriptor unchanged.

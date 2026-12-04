@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- Composing a model with `withSoftDeletes` registers the query builder extensions, so relation
+  sub-queries and clones keep the soft-delete filter when the provider is not registered.
+
 ## 0.8.0 - 2026-12-02
 
 ### Fixed

@@ -111,7 +111,7 @@ const everyUser = await User.withTrashed().orderBy('id')
 const recycleBin = await User.onlyTrashed().orderBy('id')
 ```
 
-`User.query()` starts in the default mode and the soft-delete read filter adds `deletedAt IS NULL` through model hooks. Static `User.withTrashed()` and the builder macro `.withTrashed()` include both active and trashed rows. Static `User.onlyTrashed()` and the builder macro `.onlyTrashed()` select rows with a non-null deletion time. Static methods return a model query builder; builder methods return that builder for chaining. The provider must be booted for builder macros, and the model must use the mixin.
+`User.query()` starts in the default mode and the soft-delete read filter adds `deletedAt IS NULL` through model hooks. Static `User.withTrashed()` and the builder macro `.withTrashed()` include both active and trashed rows. Static `User.onlyTrashed()` and the builder macro `.onlyTrashed()` select rows with a non-null deletion time. Static methods return a model query builder; builder methods return that builder for chaining. The model must use the mixin. Composing a model with `withSoftDeletes` registers the builder macros and prototype wrappers on Lucid's `ModelQueryBuilder`; the provider registers the same extensions at boot.
 
 The root mode does not switch related preload or aggregate modes. Select a mode in each relation callback, such as `preload('posts', (query) => query.withTrashed())`. See the [scope contract](scope-contract.md#related-model-queries) for relationship boundaries, aliases, and query paths that bypass model hooks.
 
@@ -422,7 +422,7 @@ The package root exports:
 
 The package also exports `./types` and `./types/*` (receipt and query-builder types), `./bindings` (`extendModelQueryBuilder`, used by the provider) and `./lucid_soft_delete_provider`.
 
-The entry point loads the package's TypeScript module augmentations. They add `withTrashed`, `onlyTrashed`, `restore`, `softDelete`, and `forceDelete` to both `ModelQueryBuilderContract` in `@adonisjs/lucid/types/model` and `ModelQueryBuilder` in `@adonisjs/lucid/orm`; lifecycle methods include `{ receipt: true }` overloads. Lifecycle methods are typed only when the builder model has the `SOFT_DELETES` marker. The runtime provider must also be configured before calling builder macros.
+The entry point loads the package's TypeScript module augmentations. They add `withTrashed`, `onlyTrashed`, `restore`, `softDelete`, and `forceDelete` to both `ModelQueryBuilderContract` in `@adonisjs/lucid/types/model` and `ModelQueryBuilder` in `@adonisjs/lucid/orm`; lifecycle methods include `{ receipt: true }` overloads. Lifecycle methods are typed only when the builder model has the `SOFT_DELETES` marker. At runtime, composing a model with the mixin or booting the provider registers the builder macros.
 
 Type the values in the model map as `LucidModel` (from `@adonisjs/lucid/types/model`) so a successful check yields a `SoftDeletesModel`. The example imports `hasSoftDeletes` and `SoftDeletesModel` from the package root:
 

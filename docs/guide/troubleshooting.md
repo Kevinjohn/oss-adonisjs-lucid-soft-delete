@@ -6,9 +6,9 @@ Examples below use `Record` for a model composed with `withSoftDeletes`, and `db
 
 ## `withTrashed`, `onlyTrashed`, or `softDelete` is missing
 
-**Likely cause:** The provider has not booted, the model does not use the mixin, or the installed package version is incompatible with the project's AdonisJS/Lucid versions. A `deletedAt` column by itself does not install model scopes or builder macros.
+**Likely cause:** The model does not use the mixin, or the installed package version is incompatible with the project's AdonisJS/Lucid versions. A `deletedAt` column by itself does not install model scopes or builder macros.
 
-**Check:** Confirm that `@kevinjohn/adonisjs-lucid-soft-delete/lucid_soft_delete_provider` is listed under `providers` in `adonisrc.ts`, and that the model extends `compose(BaseModel, withSoftDeletes)`. The provider registers the builder macros during `boot()`.
+**Check:** Confirm that `@kevinjohn/adonisjs-lucid-soft-delete/lucid_soft_delete_provider` is listed under `providers` in `adonisrc.ts`, and that the model extends `compose(BaseModel, withSoftDeletes)`. Composing a model with the mixin registers the builder macros and prototype wrappers on Lucid's `ModelQueryBuilder`; the provider registers the same extensions during `boot()`.
 
 **Correction:** Register the provider (or run the package's configure command), and compose the model with the mixin:
 
@@ -30,7 +30,7 @@ export default class Record extends compose(BaseModel, withSoftDeletes) {
 }
 ```
 
-Then restart the application so its provider boot sequence runs again. `withTrashed()` and `onlyTrashed()` are available on model queries; builder lifecycle methods such as `softDelete()`, `restore()`, and `forceDelete()` also require the provider macros.
+Then restart the application so its provider boot sequence runs again. `withTrashed()` and `onlyTrashed()` are available on model queries; builder lifecycle methods such as `softDelete()`, `restore()`, and `forceDelete()` are registered once a model composes the mixin.
 
 **Expected result:** A normal model query returns rows with `deleted_at IS NULL`; `Record.withTrashed()` includes both states, and `Record.onlyTrashed()` returns rows with a deletion timestamp.
 

@@ -1,6 +1,6 @@
 # Query scope contract
 
-This page records which Lucid query paths apply the soft-delete read filter, how each read mode behaves, and the tests that guard those boundaries. The mixin filters model fetches; it is not a general database or authorisation scope. Model hooks (`beforeFind`, `beforeFetch` and `beforePaginate`) install the default filter. Builder macros select alternate read modes or perform lifecycle writes. The provider's prototype wrappers preserve modes across clones and apply the filter to supported relation subqueries. See the [API reference](./) for lifecycle write semantics and the [tutorial](../guide/getting-started.md) for setup.
+This page records which Lucid query paths apply the soft-delete read filter, how each read mode behaves, and the tests that guard those boundaries. The mixin filters model fetches; it is not a general database or authorisation scope. Model hooks (`beforeFind`, `beforeFetch` and `beforePaginate`) install the default filter. Builder macros select alternate read modes or perform lifecycle writes. The prototype wrappers, registered when a model composes the mixin and by the provider, preserve modes across clones and apply the filter to supported relation subqueries. See the [API reference](./) for lifecycle write semantics and the [tutorial](../guide/getting-started.md) for setup.
 
 ## Read modes
 

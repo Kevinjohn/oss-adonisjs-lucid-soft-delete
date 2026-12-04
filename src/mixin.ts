@@ -2,7 +2,13 @@ import type { DateTime } from 'luxon'
 import type { NormalizeConstructor } from '@adonisjs/core/types/helpers'
 import type { LucidModel, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import type { QueryClientContract } from '@adonisjs/lucid/types/database'
-import { column, beforeFind, beforeFetch, beforePaginate } from '@adonisjs/lucid/orm'
+import {
+  column,
+  beforeFind,
+  beforeFetch,
+  beforePaginate,
+  ModelQueryBuilder,
+} from '@adonisjs/lucid/orm'
 import type { BaseModel } from '@adonisjs/lucid/orm'
 import { inheritSoftDeletesMode, setSoftDeletesMode } from './mode.ts'
 import { applyScope } from './scope.ts'
@@ -15,12 +21,16 @@ import {
   saveSoftDelete,
 } from './instance_lifecycle.ts'
 import { SOFT_DELETES } from './guard.ts'
+import { extendModelQueryBuilder } from './bindings/model_query_builder.ts'
 import type { SoftDeletesConstructor } from './types.ts'
 
 /**
  * Composes a Lucid model with the soft-delete lifecycle and read filter.
- * Model fetch hooks exclude deleted rows by default. Register the provider for the
- * builder macros and prototype wrappers. Applications own authorisation and transactions.
+ * Model fetch hooks exclude deleted rows by default. Composing a model also registers the
+ * builder macros and prototype wrappers on Lucid's `ModelQueryBuilder`, so relation sub-queries
+ * and clones keep the filter when the provider is not registered. The provider stays the
+ * documented install path and registers the same extensions at boot; registration runs once.
+ * Applications own authorisation and transactions.
  *
  * @example
  * ```ts
@@ -34,6 +44,8 @@ import type { SoftDeletesConstructor } from './types.ts'
 export function withSoftDeletes<T extends NormalizeConstructor<typeof BaseModel>>(
   superclass: T
 ): SoftDeletesConstructor<T> {
+  extendModelQueryBuilder(ModelQueryBuilder)
+
   class ModelWithSoftDeletes extends superclass {
     declare static $hooks: LucidModel['$hooks']
     static [SOFT_DELETES] = true as const
