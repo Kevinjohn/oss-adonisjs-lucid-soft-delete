@@ -10,7 +10,7 @@
 import { compose } from '@adonisjs/core/helpers'
 import { BaseModel, column, ModelQueryBuilder } from '@adonisjs/lucid/orm'
 import { test } from '@japa/runner'
-import { withSoftDeletes } from '../index.ts'
+import { errors, withSoftDeletes } from '../index.ts'
 import { extendModelQueryBuilder } from '../src/bindings/model_query_builder.ts'
 import { applySubQueryScope } from '../src/scope.ts'
 import { createDatabase, createTables, dbClient } from './helpers.ts'
@@ -512,6 +512,62 @@ test.group('Read scope', (group) => {
     assert.sameMembers(
       preloaded.posts.map((post) => post.id),
       [active.id, trashed.id]
+    )
+  })
+
+  test('rejects a read mode selected inside a sub-query callback', async ({ assert }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    await createUser('active')
+    await createUser('trashed', { trashed: true })
+
+    const shapes = [
+      () => User.query().where((query) => query.onlyTrashed()),
+      () => User.query().where((query) => query.withTrashed()),
+      () => User.query().where((query) => User.disableIgnore(query)),
+      () => User.query().whereIn('id', (query) => query.onlyTrashed().select('id')),
+      () => User.query().whereExists((query) => query.withTrashed().select('id')),
+      () => User.query().union((query) => query.onlyTrashed().select('*')),
+    ]
+    for (const run of shapes) {
+      const error = await run().then(
+        () => undefined,
+        (reason: unknown) => reason
+      )
+      assert.instanceOf(error, errors.E_NESTED_READ_MODE)
+      assert.equal((error as { code: string }).code, 'E_NESTED_READ_MODE')
+    }
+  })
+
+  test('keeps read modes selected on preload and whereHas relation queries', async ({ assert }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const parent = new RelationUser()
+    parent.fill({ username: 'mode-parent', email: 'mode-parent@example.test', managerId: null })
+    await parent.save()
+    const active = new RelationPost()
+    active.fill({ userId: parent.id, title: 'active-child' })
+    await active.save()
+    const trashed = new RelationPost()
+    trashed.fill({ userId: parent.id, title: 'trashed-child' })
+    await trashed.save()
+    await trashed.delete()
+
+    const preloaded = await RelationUser.query()
+      .where('id', parent.id)
+      .preload('posts', (query) => query.withTrashed())
+      .firstOrFail()
+    const parents = await RelationUser.query().whereHas('posts', (query) =>
+      query.onlyTrashed().where('title', 'trashed-child')
+    )
+
+    assert.sameMembers(
+      preloaded.posts.map((post) => post.id),
+      [active.id, trashed.id]
+    )
+    assert.deepEqual(
+      parents.map((row) => row.id),
+      [parent.id]
     )
   })
 
