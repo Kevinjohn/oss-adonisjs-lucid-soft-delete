@@ -25,6 +25,11 @@ The next release is a 0.x minor (0.9.0): it contains breaking changes for call s
   plain `@column()` declaration becomes a date-time column that keeps its `columnName` and
   `serializeAs`.
 - Query clones no longer receive a copy of Lucid's `tableAlias`; Lucid's own clones never set it.
+- Describe `SoftDeleteReceipt.deletedAt` as the instant in luxon's default zone
+  (`Settings.defaultZone`), not the Node process zone. The two differ when the application
+  changes luxon's default zone.
+- Document `disableIgnore(query)` as application API with an example, and describe only
+  `ignoreDeleted()` and `ignoreDeletedPaginate()` as Lucid fetch hooks.
 
 ### Fixed
 

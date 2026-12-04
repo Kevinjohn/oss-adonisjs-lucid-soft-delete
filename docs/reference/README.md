@@ -117,7 +117,7 @@ const recycleBin = await User.onlyTrashed().orderBy('id')
 
 The root mode does not switch related preload or aggregate modes. Select a mode in each relation callback, such as `preload('posts', (query) => query.withTrashed())`. A sub-query callback (`where`, `whereIn`, `whereExists`, `union` and the like) receives a nested builder that cannot carry a mode: `withTrashed()`, `onlyTrashed()` or `disableIgnore()` there rejects with `E_NESTED_READ_MODE`. See the [scope contract](scope-contract.md#related-model-queries) for relationship boundaries, aliases, and query paths that bypass model hooks.
 
-The public `SoftDeletesStatics` contract also exposes `ignoreDeleted(query)`, `ignoreDeletedPaginate([countQuery, query])`, and `disableIgnore(query)`. They are the mixin's Lucid hook/override interface. Application queries should normally select `withTrashed()` or `onlyTrashed()` rather than invoking hook methods directly.
+The public `SoftDeletesStatics` contract also exposes `disableIgnore(query)`, which switches an existing query to include active and trashed rows and returns it, as in `User.disableIgnore(User.query())`. Its other two members, `ignoreDeleted(query)` and `ignoreDeletedPaginate([countQuery, query])`, are the mixin's Lucid fetch hooks; application queries do not call them.
 
 ## Instance lifecycle methods
 
@@ -359,9 +359,9 @@ export type ForceDeleteReceipt = BulkReceipt
 
 export interface SoftDeleteReceipt extends BulkReceipt {
   /**
-   * The instant the written literal denotes in the Node process zone, truncated to the
-   * dialect's date-time format precision (milliseconds on PostgreSQL, seconds elsewhere).
-   * null when count is 0.
+   * The instant the written literal denotes in luxon's default zone (`Settings.defaultZone`,
+   * the process zone unless the application changes it), truncated to the dialect's date-time
+   * format precision (milliseconds on PostgreSQL, seconds elsewhere). null when count is 0.
    */
   deletedAt: DateTime | null
 }
