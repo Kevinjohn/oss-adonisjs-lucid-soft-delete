@@ -78,6 +78,12 @@ test.group('Emitted declarations', () => {
         'Select withTrashed(), onlyTrashed() or disableIgnore() on the root query or a relation query, not inside a sub-query callback such as where, whereIn, whereExists or union',
       ],
       [
+        new namespace.E_NESTED_FORCE_DELETE(),
+        namespace.NestedForceDeleteException,
+        'E_NESTED_FORCE_DELETE',
+        'Cannot force delete a model instance before its own soft delete is written; call forceDelete() instead of delete()',
+      ],
+      [
         new namespace.E_BULK_RECEIPT_REQUIRES_TRANSACTION(),
         namespace.BulkReceiptRequiresTransactionException,
         'E_BULK_RECEIPT_REQUIRES_TRANSACTION',

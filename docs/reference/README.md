@@ -125,13 +125,30 @@ Await lifecycle operations before starting an independent mutation on the same i
 calls have independent delete intent, but they still share model attributes and persistence state.
 Hooks can await a lifecycle operation on the instance when its current state allows it.
 
+Instance methods act on the loaded state. Like Lucid's own `save()`, they write by primary key,
+last writer wins, and do not re-check the row. A `restore()` on an instance whose row another
+process purged after it was loaded resolves and runs its save hooks, although no row changed.
+When the caller needs confirmation, lock the row inside a transaction and act on that instance,
+or use builder [`restore({ receipt: true })`](#receipts):
+
+```ts
+await User.transaction(async (trx) => {
+  const locked = await User.query({ client: trx })
+    .withTrashed()
+    .where('id', userId)
+    .forUpdate()
+    .firstOrFail()
+  await locked.restore()
+})
+```
+
 ### `delete()`
 
 Soft-deletes a persisted active instance by saving a local deletion timestamp. It also saves other dirty attributes on that write.
 
 - **Eligible state:** Persisted, not physically deleted, active or trashed model; an unpersisted instance rejects with `E_MODEL_NOT_PERSISTED`. Lucid rejects a physically deleted instance through its deleted-instance check.
 - **Return/no-op:** `Promise<void>`. If already trashed, not physically deleted, and `deletedAt` is unchanged, it skips the write and hooks; other dirty attributes remain dirty and are not saved by that no-op. If `deletedAt` is dirty on a persisted, non-deleted instance, it writes again with a new deletion timestamp.
-- **Hooks:** On the soft-delete write, Lucid runs `beforeDelete` → `beforeUpdate` → `beforeSave` → database write → `afterUpdate` → `afterSave` → `afterDelete`. Hook and database errors propagate. An after-hook can fail after the write completed. In `afterDelete`, the instance reflects the saved soft-delete state and can be restored.
+- **Hooks:** On the soft-delete write, Lucid runs `beforeDelete` → `beforeUpdate` → `beforeSave` → database write → `afterUpdate` → `afterSave` → `afterDelete`. Hook and database errors propagate. An after-hook can fail after the write completed. In `afterDelete`, the instance reflects the saved soft-delete state and can be restored or force-deleted. A `beforeDelete`, `beforeUpdate` or `beforeSave` hook that force-deletes the same instance rejects with `E_NESTED_FORCE_DELETE` before any write; call `forceDelete()` instead of `delete()` when the row should be removed.
 - **Dirty fields and timestamps:** Dirty fields are saved with the deletion timestamp. Configured automatic `updatedAt` advances. Lucid column `prepare` functions run.
 - **Client:** Uses the instance's client; a caller transaction must be attached to the instance. A fetched projection without `deletedAt` reads that column through the instance's write client before deleting. It skips the write and hooks for a trashed or missing row and marks the instance physically deleted if the row is missing.
 
@@ -162,9 +179,9 @@ await user.deleteQuietly()
 Clears `deletedAt` on a persisted trashed instance.
 
 - **Eligible state:** Persisted and not physically deleted, with `deletedAt` loaded for fetched instances. Unpersisted models reject with `E_MODEL_NOT_PERSISTED`; force-deleted instances reject with `E_MODEL_FORCE_DELETED`; fetched projections without the deletion property reject with `E_MODEL_UNKNOWN_DELETION_STATE`.
-- **Return/no-op:** `Promise<this>`. An active persisted model returns itself without a write. A trashed model clears the timestamp and returns itself.
+- **Return/no-op:** `Promise<this>`. An active persisted model returns itself without a write. A trashed model clears the timestamp and returns itself. A model whose `deletedAt` was loaded or saved non-null, or a fetched model loaded without `deletedAt`, is still saved after its `deletedAt` is set to `null` in memory.
 - **Hooks:** The save uses Lucid's update/save hook order: `beforeUpdate` → `beforeSave` → database write → `afterUpdate` → `afterSave`. Errors propagate; an after-hook may fail after the write.
-- **Dirty fields and timestamps:** A restore write also saves other dirty attributes, advances configured `updatedAt`, and uses column `prepare`. Active no-op restores do not save dirty fields.
+- **Dirty fields and timestamps:** A restore write also saves other dirty attributes, advances configured `updatedAt`, and uses column `prepare`. Active no-op restores do not save dirty fields; a locally created model that was never trashed (its `deletedAt` was never set or saved) is such a no-op after `deletedAt` is set to `null`.
 - **Client:** Uses the instance's client and therefore honors an attached transaction.
 - **Quiet behavior:** Use `restoreQuietly()` when the restore save should omit model hooks.
 
@@ -188,9 +205,9 @@ Refresh cannot recover a physically deleted row. Resolve unique-value conflicts 
 Clears `deletedAt` on a persisted trashed instance using Lucid's `saveQuietly()`.
 
 - **Eligible state:** Identical to `restore()` (`E_MODEL_NOT_PERSISTED`, `E_MODEL_FORCE_DELETED`, `E_MODEL_UNKNOWN_DELETION_STATE`).
-- **Return/no-op:** `Promise<this>`. An active persisted model returns itself without a write.
+- **Return/no-op:** `Promise<this>`. An active persisted model returns itself without a write. A model whose `deletedAt` was loaded or saved non-null, or a fetched model loaded without `deletedAt`, is still saved after its `deletedAt` is set to `null` in memory.
 - **Hooks:** No model hooks run. Errors from the persistence operation propagate.
-- **Dirty fields and timestamps:** A restore write saves other dirty attributes, advances configured `updatedAt`, and uses column `prepare`. Active no-op restores write nothing.
+- **Dirty fields and timestamps:** A restore write saves other dirty attributes, advances configured `updatedAt`, and uses column `prepare`. Active no-op restores write nothing; a locally created model that was never trashed (its `deletedAt` was never set or saved) is such a no-op after `deletedAt` is set to `null`.
 - **Client:** Uses the instance's client and honors an attached transaction.
 
 ```ts
@@ -204,7 +221,7 @@ Physically deletes one persisted model through Lucid's instance delete path.
 
 - **Eligible state:** Persisted active or trashed model; an unpersisted instance rejects with `E_MODEL_NOT_PERSISTED`. Database foreign-key constraints still apply.
 - **Return/no-op:** `Promise<void>`. The row is removed on success; there is no successful no-op result for an already physically deleted record.
-- **Hooks:** Runs `beforeDelete` → physical delete → `afterDelete`; it does not run update/save hooks. Hook and database errors propagate. An `afterDelete` error can follow a completed physical delete.
+- **Hooks:** Runs `beforeDelete` → physical delete → `afterDelete`; it does not run update/save hooks. Hook and database errors propagate. An `afterDelete` error can follow a completed physical delete. Called from a hook of the same instance's `delete()` before the soft-delete write, it rejects with `E_NESTED_FORCE_DELETE` and deletes nothing.
 - **Dirty fields and timestamps:** Other dirty attributes are not saved. `updatedAt` is not advanced and column `prepare` does not run for a model update because no model update occurs.
 - **Client:** Uses the instance's client, including an attached caller transaction.
 
@@ -419,6 +436,7 @@ The package root exports:
 | `SOFT_DELETES`, `hasSoftDeletes`, `SoftDeletesModel`                                                                | Symbol marker, TypeScript type guard for the mixin capability, and marker-narrowed model type. A `deletedAt` column alone does not qualify a model.                                                                                                                                                                    |
 | `E_MODEL_SOFT_DELETE`, `E_MODEL_FORCE_DELETED`, `E_MODEL_NOT_PERSISTED`, `E_MODEL_UNKNOWN_DELETION_STATE`           | Named exception classes and error-code definitions.                                                                                                                                                                                                                                                                    |
 | `E_NESTED_READ_MODE`                                                                                                | Named exception class and error-code definition for a read mode set in a sub-query callback.                                                                                                                                                                                                                           |
+| `E_NESTED_FORCE_DELETE`                                                                                             | Named exception class and error-code definition for a force delete started inside the same instance's soft delete.                                                                                                                                                                                                     |
 | `E_LIFECYCLE_WRITE_UNSUPPORTED`, `LifecycleWriteUnsupportedException`                                               | The same constructor for unsupported lifecycle writes on many-to-many and has-many-through relation builders.                                                                                                                                                                                                          |
 | `E_BULK_RECEIPT_REQUIRES_TRANSACTION`, `E_BULK_RECEIPT_UNSUPPORTED`, `E_BULK_RECEIPT_DIVERGED`                      | Named receipt exception classes and error-code definitions.                                                                                                                                                                                                                                                            |
 | `E_PACKAGE_VERSION_MISMATCH`                                                                                        | Named exception class and error-code definition for a model from another installed package version.                                                                                                                                                                                                                    |
@@ -476,6 +494,7 @@ try {
 | `E_MODEL_FORCE_DELETED`               | `errors.ModelForceDeletedException`              | `restore()` or `restoreQuietly()` is called on an instance Lucid marks as physically deleted.                                                                                                                                 |
 | `E_MODEL_UNKNOWN_DELETION_STATE`      | `errors.ModelUnknownDeletionStateException`      | `restore()` or `restoreQuietly()` is called on a fetched instance whose projection omitted `deletedAt`; load the state or call `refresh()` if the row still exists.                                                           |
 | `E_NESTED_READ_MODE`                  | `errors.NestedReadModeException`                 | `withTrashed()`, `onlyTrashed()` or `disableIgnore()` is called on the builder Lucid passes to a sub-query callback such as `where`, `whereIn` or `union`. Select the mode on the root or relation query.                     |
+| `E_NESTED_FORCE_DELETE`               | `errors.NestedForceDeleteException`              | A `beforeDelete`, `beforeUpdate` or `beforeSave` hook of an instance's soft delete force-deletes that instance; nothing is written. Call `forceDelete()` instead of `delete()`.                                               |
 | `E_LIFECYCLE_WRITE_UNSUPPORTED`       | `errors.LifecycleWriteUnsupportedException`      | A bulk lifecycle write is called on a many-to-many or has-many-through relation builder, or without receipt mode on a builder with joins, `groupBy`, `having`, unions, `limit`, `offset` or `groupLimit`.                     |
 | `InvalidArgumentsException`           | `InvalidArgumentsException`                      | Rejects `null`, functions, other primitives except `undefined`, arrays, unknown own enumerable string keys, or non-boolean `receipt` values. It comes from `@adonisjs/core/exceptions`.                                       |
 | `E_BULK_RECEIPT_REQUIRES_TRANSACTION` | `errors.BulkReceiptRequiresTransactionException` | Receipt mode is used without a caller-owned transaction client.                                                                                                                                                               |

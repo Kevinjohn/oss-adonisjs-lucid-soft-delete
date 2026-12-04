@@ -69,6 +69,17 @@ export class NestedReadModeException extends Exception {
   }
 }
 
+export class NestedForceDeleteException extends Exception {
+  static code = 'E_NESTED_FORCE_DELETE'
+  static status = 500
+  static message =
+    'Cannot force delete a model instance before its own soft delete is written; call forceDelete() instead of delete()'
+
+  constructor() {
+    super()
+  }
+}
+
 export class BulkReceiptRequiresTransactionException extends Exception {
   static code = 'E_BULK_RECEIPT_REQUIRES_TRANSACTION'
   static status = 500
@@ -119,6 +130,7 @@ export const E_MODEL_FORCE_DELETED = ModelForceDeletedException
 export const E_MODEL_NOT_PERSISTED = ModelNotPersistedException
 export const E_MODEL_UNKNOWN_DELETION_STATE = ModelUnknownDeletionStateException
 export const E_NESTED_READ_MODE = NestedReadModeException
+export const E_NESTED_FORCE_DELETE = NestedForceDeleteException
 export const E_BULK_RECEIPT_REQUIRES_TRANSACTION = BulkReceiptRequiresTransactionException
 export const E_BULK_RECEIPT_UNSUPPORTED = BulkReceiptUnsupportedException
 export const E_BULK_RECEIPT_DIVERGED = BulkReceiptDivergedException
