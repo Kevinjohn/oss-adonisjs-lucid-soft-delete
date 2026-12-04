@@ -34,7 +34,10 @@ test.group('Installed receipts', (group) => {
   })
 
   for (const operation of ['softDelete', 'restore', 'forceDelete'] as const) {
-    test(`${operation} commits receipts and bookkeeping together`, async ({ assert }) => {
+    test(`${operation} commits receipts and bookkeeping together`, async ({
+      assert,
+      db: dbAssert,
+    }) => {
       const row = await seed(`${operation}-commit`)
       if (operation !== 'softDelete') await row.delete()
 
@@ -54,8 +57,7 @@ test.group('Installed receipts', (group) => {
         return result
       })
 
-      const notes = await db.from('lifecycle_notes').where('parent_id', row.id)
-      assert.equal(notes.length, receipt.count)
+      await dbAssert.assertHas('lifecycle_notes', { parent_id: row.id }, receipt.count)
       assert.equal(receipt.count, 1)
       if (operation === 'forceDelete') {
         assert.isNull(await Parent.withTrashed().where('id', row.id).first())
@@ -65,7 +67,10 @@ test.group('Installed receipts', (group) => {
       }
     })
 
-    test(`${operation} rolls back receipts and bookkeeping together`, async ({ assert }) => {
+    test(`${operation} rolls back receipts and bookkeeping together`, async ({
+      assert,
+      db: dbAssert,
+    }) => {
       const row = await seed(`${operation}-rollback`)
       if (operation !== 'softDelete') await row.delete()
       const before = await db.from('lifecycle_parents').where('id', row.id)
@@ -104,7 +109,7 @@ test.group('Installed receipts', (group) => {
         'roll back receipt'
       )
 
-      assert.deepEqual(await db.from('lifecycle_notes'), [])
+      await dbAssert.assertCount('lifecycle_notes', 0)
       assert.deepEqual(await db.from('lifecycle_parents').where('id', row.id), before)
     })
   }

@@ -22,7 +22,8 @@ The default test database is SQLite. CI also runs PostgreSQL 16 and MySQL 8.4.
 Both installed-consumer modes install the candidate archive into a fresh host and exercise the
 configure hook with the host's Assembler dependency. Both compile named public mixin, provider,
 binding, receipt and augmentation imports using TypeScript 5.9.3 and 6.0.3, then run the host's
-build and lifecycle tests. The runtime library does not require Assembler.
+build. Only the latest-peer mode runs the host's lifecycle tests: they use Lucid's `dbAssertions`
+plugin, which ships from Lucid 22.4.0, above the 22.0.0 peer floor the minimum mode installs. The runtime library does not require Assembler.
 
 ## Documentation links and release history
 

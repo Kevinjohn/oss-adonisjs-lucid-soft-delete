@@ -178,6 +178,16 @@ async function configureTwice(appRoot: string, environment: NodeJS.ProcessEnv) {
   assert.equal(await countRegistrations(), 1, 'Repeated configure must not duplicate the provider')
 }
 
+/**
+ * The example app's tests import `@adonisjs/lucid/plugins/db`, which Lucid ships from 22.4.0. The
+ * minimum-peer run installs Lucid 22.0.0, so it drops the suite before compiling the app; the
+ * latest-peer run keeps it and runs it.
+ */
+async function dropTestSuite(appRoot: string) {
+  await rm(join(appRoot, 'tests'), { recursive: true })
+  await rm(join(appRoot, 'bin/test.ts'))
+}
+
 async function verifyConfiguredProviderResolves(appRoot: string, environment: NodeJS.ProcessEnv) {
   const rc = await readFile(join(appRoot, 'adonisrc.ts'), 'utf8')
   assert.match(
@@ -206,6 +216,7 @@ async function verifyGeneratedSchema(appRoot: string) {
 export async function runConsumerApp(archive: string, runName: string) {
   const appRoot = join(tempRoot, runName)
   await copyFixture(fixtureRoot, appRoot)
+  if (compatibility === 'minimum') await dropTestSuite(appRoot)
   await installPackedPackage(appRoot, archive)
   const installed = await inspectInstalledPackage(appRoot)
   return withPostgresSchema(
@@ -221,7 +232,7 @@ export async function runConsumerApp(archive: string, runName: string) {
       await verifyGeneratedSchema(appRoot)
       typecheckPublicApi(appRoot, environment)
       runAceCommand(appRoot, environment, 'build')
-      runAceCommand(appRoot, environment, 'test')
+      if (compatibility === 'latest') runAceCommand(appRoot, environment, 'test')
 
       return { appRoot, ...installed }
     }

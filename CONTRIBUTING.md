@@ -72,8 +72,10 @@ The test runner fails when no selected test executes. Skipped and TODO tests do 
 and MySQL 8.4, and tests the minimum and latest supported peer versions. The packed consumer gate
 runs `pnpm test:consumer` and `pnpm test:consumer --compatibility=minimum`; both pack this package,
 install it into a fresh example application, and run configure, schema generation, migration,
-typechecks with TypeScript 5.9.3 and 6.0.3, production build and app checks. It requires network
-access for fixture dependencies. The fixture supplies the host's Assembler dependency for configure;
+typechecks with TypeScript 5.9.3 and 6.0.3, production build and app checks. Only the latest-peer
+run executes the example app's tests: they use `@adonisjs/lucid/plugins/db`, which Lucid ships from
+22.4.0, so the minimum-peer run (Lucid 22.0.0) drops them. It requires network access for fixture
+dependencies. The fixture supplies the host's Assembler dependency for configure;
 it is not a runtime dependency of the library.
 
 The [Tested against table](README-AGENTS.md#tested-against) mirrors `.github/workflows/checks.yml`

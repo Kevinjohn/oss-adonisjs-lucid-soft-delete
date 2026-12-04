@@ -259,6 +259,7 @@ test.group('Published cookbook recipes', (group) => {
   test('propagates a SQLite unique violation on a similarly named column', async ({
     assert,
     cleanup,
+    db: dbAssert,
   }) => {
     cleanup(async () => {
       await db.rawQuery('DROP TRIGGER IF EXISTS lifecycle_seed_label_other')
@@ -330,12 +331,11 @@ test.group('Published cookbook recipes', (group) => {
     assert.isNotNull(rows[0].deleted_at, `Earlier row ${rows[0].id} should remain trashed`)
     assert.isNull(rows[1].deleted_at, `Active owner ${rows[1].id} should be preserved`)
     assert.equal(rows[1].label_other, 'owner')
-    const thirdOwner = await db
-      .from('lifecycle_parents')
-      .where('label', 'unrelated-owner')
-      .firstOrFail()
-    assert.equal(thirdOwner.label_other, 'third')
-    assert.isNull(thirdOwner.deleted_at)
+    await dbAssert.assertHas(
+      'lifecycle_parents',
+      { label: 'unrelated-owner', label_other: 'third', deleted_at: null },
+      1
+    )
   }).skip(env.get('DB_CLIENT') !== 'better-sqlite3', 'SQLite trigger-based unique violation test')
 
   test('does not recover when restore succeeds without changing the row', async ({
