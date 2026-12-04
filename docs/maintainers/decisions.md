@@ -219,6 +219,6 @@ This log records implementation decisions made during and after the delivery of 
 
 ## 2026-12-04: Register the query builder extensions when a model composes the mixin
 
-- **Decision:** `withSoftDeletes()` calls `extendModelQueryBuilder(ModelQueryBuilder)`. The provider and the standalone `./bindings` call stay; registration is idempotent, so the second call changes no prototype property.
+- **Decision:** `withSoftDeletes()` calls `extendModelQueryBuilder(ModelQueryBuilder)`. The provider and the standalone `./bindings` call stay; registration is idempotent, so the second call changes no prototype property. The first package copy to register keeps both its wrappers and its macros: each carries a global marker, and a later copy skips a marked property.
 - **Reason:** Without the provider, a composed model filtered root reads through its fetch hooks, but a plain parent's `whereHas()` and `withCount()` on a soft-deletable child, `clone()` modes and hook-appended ORs ran no package code and returned trashed rows without an error. A check inside the mixin's hooks cannot see those paths, so the mixin installs the patch instead of rejecting.
-- **Evidence:** `tests/fixtures/mixin_app.ts` (run by `tests/provider.spec.ts`) composes models in a process that never boots the provider; `tests/fixtures/provider_app.ts` checks that composing after provider boot leaves every prototype descriptor unchanged.
+- **Evidence:** `tests/fixtures/mixin_app.ts` (run by `tests/provider.spec.ts`) composes models in a process that never boots the provider; `tests/fixtures/provider_app.ts` checks that composing after provider boot leaves every prototype descriptor unchanged; `tests/prototype_patch.spec.ts` checks that a second module copy changes no wrapper or macro.

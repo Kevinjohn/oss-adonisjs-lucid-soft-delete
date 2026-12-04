@@ -60,6 +60,8 @@ Lucid 22 clones model query builders through `ModelQueryBuilder.clone()` and cal
 registration wraps
 `ModelQueryBuilder.prototype.applyWhere()`. A subclass reuses inherited wrappers, and registration
 restores the original prototype properties if either a wrapper or macro fails to install.
+The first package copy to register keeps both its wrappers and its macros; a later copy skips
+every property that carries the global marker.
 For relation subqueries on models with the mixin, the wrapper adds the soft-delete filter before
 Lucid flushes the where stack. Every way Lucid renders a sub-query
 (`toKnex()` for `select` and `whereExists`, `toSQL()` for `has` with an operator) passes through
