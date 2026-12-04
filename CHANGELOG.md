@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+The next release is a 0.x minor (0.9.0): it contains breaking changes for call shapes that already read or wrote the wrong rows.
+
+### Changed
+
+- **Breaking:** `withTrashed()`, `onlyTrashed()` and `disableIgnore()` reject a builder passed to a
+  `where` callback with `E_NESTED_READ_MODE`. The mode was ignored there, so `forceDelete()` could
+  delete active rows.
+
 ## 0.8.0 - 2026-12-02
 
 ### Fixed

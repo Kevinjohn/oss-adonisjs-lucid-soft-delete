@@ -89,6 +89,35 @@ test.group('Builder lifecycle', (group) => {
     assert.lengthOf(rows, 1)
     assert.equal(rows[0].username, 'only-active')
   })
+  test('forceDelete rejects a read mode set inside a where callback and keeps both rows', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const active = await RelationPost.create({ userId: 1, title: 'x' })
+    const trashed = await RelationPost.create({ userId: 1, title: 'x' })
+    await trashed.delete()
+
+    await assert.rejects(
+      () =>
+        RelationPost.query()
+          .where((query) => query.onlyTrashed().where('title', 'x'))
+          .forceDelete(),
+      errors.E_NESTED_READ_MODE
+    )
+    const kept = await db.from('posts').select('id')
+    assert.sameMembers(
+      kept.map((row) => row.id),
+      [active.id, trashed.id]
+    )
+
+    assert.equal(await RelationPost.query().onlyTrashed().where('title', 'x').forceDelete(), 1)
+    const remaining = await db.from('posts').select('id')
+    assert.deepEqual(
+      remaining.map((row) => row.id),
+      [active.id]
+    )
+  })
   test('preserves grouped OR, whereIn, tenant predicates and an aliased base table', async ({
     assert,
   }) => {

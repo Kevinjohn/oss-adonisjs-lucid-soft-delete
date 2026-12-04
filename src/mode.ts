@@ -7,6 +7,8 @@
  * file that was distributed with this source code.
  */
 
+import { E_NESTED_READ_MODE } from './errors.ts'
+
 export type SoftDeletesMode = 'default' | 'with' | 'only'
 
 export type ScopedQuery = {
@@ -28,6 +30,9 @@ export function setSoftDeletesMode<Query extends object>(
   query: Query,
   mode: SoftDeletesMode
 ): Query {
+  // Lucid gives a where callback its own builder with no link to its parent, so a mode set there
+  // would be ignored by the read scope and by forceDelete().
+  if ((query as { isChildQuery?: boolean }).isChildQuery === true) throw new E_NESTED_READ_MODE()
   modeOwner(query)[SOFT_DELETES_MODE] = { kind: 'explicit', mode }
   return query
 }

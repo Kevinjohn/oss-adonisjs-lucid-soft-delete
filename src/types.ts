@@ -99,6 +99,8 @@ export interface SoftDeletesInstance {
 /**
  * Static members `withSoftDeletes` adds to the model class. `withTrashed()` and `onlyTrashed()` select
  * a read mode; the other three are the model fetch hooks and their bypass, not application API.
+ * Select the mode on the root query or a relation query; a where callback rejects with
+ * `E_NESTED_READ_MODE`.
  */
 export interface SoftDeletesStatics {
   readonly [SOFT_DELETES]: true

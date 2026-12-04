@@ -72,6 +72,12 @@ test.group('Emitted declarations', () => {
         'Cannot restore a model without loading deletedAt; select deletedAt or call refresh()',
       ],
       [
+        new namespace.E_NESTED_READ_MODE(),
+        namespace.NestedReadModeException,
+        'E_NESTED_READ_MODE',
+        'Select withTrashed(), onlyTrashed() or disableIgnore() on the root query or a relation query, not inside a where callback',
+      ],
+      [
         new namespace.E_BULK_RECEIPT_REQUIRES_TRANSACTION(),
         namespace.BulkReceiptRequiresTransactionException,
         'E_BULK_RECEIPT_REQUIRES_TRANSACTION',
