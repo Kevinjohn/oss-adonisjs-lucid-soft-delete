@@ -14,7 +14,7 @@ import { applySubQueryScope, reapplyScopeFilter } from './scope.ts'
 type SubQueryLike = ModelQueryBuilderContract<LucidModel> & {
   /** `true` on Lucid's relation sub-query builders; absent on plain model builders. */
   isRelatedSubQuery?: boolean
-  /** `true` for the nested builder Lucid hands to a `where` callback inside a sub-query. */
+  /** `true` for the nested builder Lucid hands to a sub-query callback (`where`, `whereIn`, `union`). */
   isChildQuery?: boolean
 }
 
