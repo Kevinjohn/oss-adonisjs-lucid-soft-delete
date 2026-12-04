@@ -199,7 +199,7 @@ test.group('scope modules', (group) => {
     assert.match(removed, /where \(.*username.*or.*username.*\)/)
   })
 
-  test('propagation: patches applyQueryFlags once and copies mode and alias to clones', async ({
+  test('propagation: patches applyQueryFlags once and copies mode to clones', async ({
     assert,
   }) => {
     const db = await createDatabase()
@@ -210,13 +210,9 @@ test.group('scope modules', (group) => {
     extendModelQueryBuilder(ModelQueryBuilder)
     assert.strictEqual(prototype.applyQueryFlags, patched)
 
-    const query = RelationUser.query() as unknown as { tableAlias?: string } & ReturnType<
-      typeof RelationUser.query
-    >
+    const query = RelationUser.query()
     setSoftDeletesMode(query, 'only')
-    query.tableAlias = 'u'
-    const clone = query.clone() as unknown as { tableAlias?: string }
+    const clone = query.clone()
     assert.equal(getSoftDeletesMode(clone), 'only')
-    assert.equal(clone.tableAlias, 'u')
   })
 })

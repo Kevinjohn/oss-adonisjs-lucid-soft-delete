@@ -11,7 +11,6 @@ export type SoftDeletesMode = 'default' | 'with' | 'only'
 
 export type ScopedQuery = {
   knexQuery?: object
-  tableAlias?: string
 }
 
 type ModeSelection =

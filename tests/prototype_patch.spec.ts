@@ -127,24 +127,15 @@ test.group('Query builder patch', () => {
     assert.property(target, 'forceDelete')
   })
 
-  test('subclass overrides retain their behavior and preserve mode, aliases and read scope', async ({
+  test('subclass overrides retain their behavior and preserve mode and aliased read scope', async ({
     assert,
   }) => {
     class CustomBuilder extends ModelQueryBuilder {
       flagsApplied = 0
-      aliasWrites = 0
       whereApplied = 0
 
       protected override applyQueryFlags(clone: ModelQueryBuilder) {
         this.flagsApplied++
-        let currentAlias: string | undefined
-        Object.defineProperty(clone, 'tableAlias', {
-          get: () => currentAlias,
-          set: (alias: string | undefined) => {
-            currentAlias = alias
-            this.aliasWrites++
-          },
-        })
         super.applyQueryFlags(clone)
       }
 
@@ -168,13 +159,10 @@ test.group('Query builder patch', () => {
     setSoftDeletesMode(query, 'only')
     query.where('username', 'karen-page')
     query.from('users as aliases')
-    Object.assign(query, { tableAlias: 'aliases' })
 
     const clone = query.clone()
     assert.equal(query.flagsApplied, 1)
-    assert.equal(query.aliasWrites, 1)
     assert.equal(getSoftDeletesMode(clone), 'only')
-    assert.propertyVal(clone, 'tableAlias', 'aliases')
 
     applyScope(query)
     const rows = await query.exec()

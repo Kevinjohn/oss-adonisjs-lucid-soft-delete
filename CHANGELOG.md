@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Query clones no longer receive a copy of Lucid's `tableAlias`; Lucid's own clones never set it.
+
 ## 0.8.0 - 2026-12-02
 
 ### Fixed
