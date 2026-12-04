@@ -7,6 +7,8 @@
 - Describe `SoftDeleteReceipt.deletedAt` as the instant in luxon's default zone
   (`Settings.defaultZone`), not the Node process zone. The two differ when the application
   changes luxon's default zone.
+- Document `disableIgnore(query)` as application API with an example, and describe only
+  `ignoreDeleted()` and `ignoreDeletedPaginate()` as Lucid fetch hooks.
 
 ## 0.8.0 - 2026-12-02
 

@@ -97,8 +97,9 @@ export interface SoftDeletesInstance {
 }
 
 /**
- * Static members `withSoftDeletes` adds to the model class. `withTrashed()` and `onlyTrashed()` select
- * a read mode; the other three are the model fetch hooks and their bypass, not application API.
+ * Static members `withSoftDeletes` adds to the model class. `withTrashed()`, `onlyTrashed()` and
+ * `disableIgnore()` select a read mode; `ignoreDeleted()` and `ignoreDeletedPaginate()` are the
+ * model fetch hooks, not application API.
  */
 export interface SoftDeletesStatics {
   readonly [SOFT_DELETES]: true
@@ -106,6 +107,14 @@ export interface SoftDeletesStatics {
   ignoreDeletedPaginate<Model extends LucidModel>(
     queries: [ModelQueryBuilderContract<Model>, ModelQueryBuilderContract<Model>]
   ): void
+  /**
+   * Switches an existing query to include active and trashed rows and returns it.
+   *
+   * @example
+   * ```ts
+   * const record = await User.disableIgnore(User.query()).where('id', 42).first()
+   * ```
+   */
   disableIgnore<Model extends LucidModel, Result>(
     this: Model,
     query: ModelQueryBuilderContract<Model, Result>
