@@ -125,6 +125,23 @@ Await lifecycle operations before starting an independent mutation on the same i
 calls have independent delete intent, but they still share model attributes and persistence state.
 Hooks can await a lifecycle operation on the instance when its current state allows it.
 
+Instance methods act on the loaded state. Like Lucid's own `save()`, they write by primary key,
+last writer wins, and do not re-check the row. A `restore()` on an instance whose row another
+process purged after it was loaded resolves and runs its save hooks, although no row changed.
+When the caller needs confirmation, lock the row inside a transaction and act on that instance,
+or use builder [`restore({ receipt: true })`](#receipts):
+
+```ts
+await User.transaction(async (trx) => {
+  const locked = await User.query({ client: trx })
+    .withTrashed()
+    .where('id', userId)
+    .forUpdate()
+    .firstOrFail()
+  await locked.restore()
+})
+```
+
 ### `delete()`
 
 Soft-deletes a persisted active instance by saving a local deletion timestamp. It also saves other dirty attributes on that write.

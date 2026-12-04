@@ -735,6 +735,29 @@ test.group('Soft-delete lifecycle', (group) => {
     assert.isTrue(record.$isDeleted)
   })
 
+  test('restore acts on the loaded state after a concurrent purge', async ({ assert }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const seeded = await seedRecord('purged-after-load')
+    await seeded.delete()
+    const loaded = (await LifecycleRecord.withTrashed()
+      .where('id', seeded.id)
+      .firstOrFail()) as LifecycleRecord
+    await db.from('users').where('id', seeded.id).delete()
+    LifecycleRecord.events = []
+
+    assert.strictEqual(await loaded.restore(), loaded)
+
+    assert.deepEqual(LifecycleRecord.events, [
+      'beforeUpdate',
+      'beforeSave',
+      'afterUpdate',
+      'afterSave',
+    ])
+    assert.isFalse(loaded.trashed)
+    assert.isNull(await db.from('users').where('id', seeded.id).first())
+  })
+
   test('restore advances updatedAt', async ({ assert }) => {
     const db = await createDatabase()
     await createTables(db)

@@ -216,3 +216,9 @@ This log records implementation decisions made during and after the delivery of 
 - **Decision:** Export the model mixin as `withSoftDeletes` in the next release and retain the existing public type names. Use the [Unreleased upgrade example](../../CHANGELOG.md#unreleased) to update model imports and composition calls.
 - **Reason:** Match AdonisJS mixin naming while the package is in pre-release. The `v0.4.0` archive still exposes `SoftDeletes`.
 - **Evidence:** `tests/package_exports.spec.ts` checks the built exports. The [installed-consumer fixture](../../examples/app/) compiles and exercises models composed with the renamed mixin.
+
+## 2026-12-04: Instance lifecycle follows Lucid's last-writer-wins save
+
+- **Decision:** Instance `delete()`, `deleteQuietly()`, `restore()` and `restoreQuietly()` decide from the loaded state and save by primary key without re-checking the row. Document this in the shipped `SoftDeletesInstance` TSDoc and the API reference, and point callers who need confirmation to a locked fetch inside a transaction or to builder `restore({ receipt: true })`.
+- **Reason:** Lucid's adapter discards the affected-row count of an instance update (`orm/adapter/index.js`), so a restore after a concurrent purge resolves and runs its save hooks. Confirming the write would need a conditional update outside Lucid's `save()`, which would drop model hooks, dirty-field saving and `updatedAt` handling.
+- **Evidence:** `tests/lifecycle.spec.ts` characterises a restore after a purge: it resolves, runs the save hooks and leaves no row. `tests/api_examples.spec.ts` type-checks the locked-restore TSDoc example.

@@ -50,7 +50,26 @@ export type SoftDeletesModel = LucidModel & {
   readonly [SOFT_DELETES]: true
 }
 
-/** Instance lifecycle methods and state provided by `withSoftDeletes`. */
+/**
+ * Instance lifecycle methods and state provided by `withSoftDeletes`.
+ *
+ * Instance methods act on the loaded state. They save by primary key with Lucid's
+ * last-writer-wins `save()` and do not re-check the row: a `restore()` after another process
+ * purged the row resolves and runs its save hooks. When the caller needs confirmation, lock the
+ * row inside a transaction and act on that instance, or use builder `restore({ receipt: true })`.
+ *
+ * @example
+ * ```ts
+ * await User.transaction(async (trx) => {
+ *   const locked = await User.query({ client: trx })
+ *     .withTrashed()
+ *     .where('id', 42)
+ *     .forUpdate()
+ *     .firstOrFail()
+ *   await locked.restore()
+ * })
+ * ```
+ */
 export interface SoftDeletesInstance {
   /** Deletion time; null is active, while undefined can mean an omitted projection. */
   deletedAt?: DateTime | null
@@ -60,7 +79,8 @@ export interface SoftDeletesInstance {
   readonly $forceDelete: boolean
   /**
    * Clears the deletion timestamp of a persisted instance through the normal save hooks.
-   * A trashed row whose `deletedAt` was set to null in memory is saved.
+   * A trashed row whose `deletedAt` was set to null in memory is saved. Acts on the loaded
+   * state and does not re-check the row; see `SoftDeletesInstance`.
    *
    * @example
    * ```ts
@@ -70,7 +90,8 @@ export interface SoftDeletesInstance {
   restore(): Promise<this>
   /**
    * Clears the deletion timestamp of a persisted instance without running model hooks.
-   * A trashed row whose `deletedAt` was set to null in memory is saved.
+   * A trashed row whose `deletedAt` was set to null in memory is saved. Acts on the loaded
+   * state and does not re-check the row; see `SoftDeletesInstance`.
    *
    * @example
    * ```ts
@@ -154,7 +175,8 @@ export type SoftDeletesConstructor<T extends NormalizeConstructor<typeof BaseMod
         /**
          * Marks a persisted instance as deleted through the normal model hooks.
          * A hook that force-deletes the same instance before the soft-delete write rejects
-         * this call with `E_NESTED_FORCE_DELETE` and nothing is written.
+         * this call with `E_NESTED_FORCE_DELETE` and nothing is written. Acts on the loaded
+         * state and does not re-check the row; see `SoftDeletesInstance`.
          *
          * @example
          * ```ts
@@ -163,7 +185,8 @@ export type SoftDeletesConstructor<T extends NormalizeConstructor<typeof BaseMod
          */
         delete(): Promise<void>
         /**
-         * Marks a persisted instance as deleted without running model hooks.
+         * Marks a persisted instance as deleted without running model hooks. Acts on the loaded
+         * state and does not re-check the row; see `SoftDeletesInstance`.
          *
          * @example
          * ```ts
