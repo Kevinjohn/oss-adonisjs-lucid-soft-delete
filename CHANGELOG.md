@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- A `beforeDelete`, `beforeUpdate` or `beforeSave` hook that force-deletes the same instance during
+  its soft delete now rejects with the new `E_NESTED_FORCE_DELETE` (`errors.NestedForceDeleteException`)
+  before the physical delete. It used to delete the row and then reject. Force deletes from
+  `afterDelete` keep working.
+
 ### Fixed
 
 - Save `restore()` and `restoreQuietly()` on a model loaded trashed whose `deletedAt` was set to

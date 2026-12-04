@@ -80,6 +80,9 @@ export interface SoftDeletesInstance {
   restoreQuietly(): Promise<this>
   /**
    * Physically deletes the instance.
+   * Rejects with `E_NESTED_FORCE_DELETE`, before any write, when a hook of the same instance's
+   * soft delete calls it before that delete is written (`beforeDelete`, `beforeUpdate` or
+   * `beforeSave`). Call `forceDelete()` instead of `delete()`, or force-delete from `afterDelete`.
    *
    * @example
    * ```ts
@@ -89,6 +92,7 @@ export interface SoftDeletesInstance {
   forceDelete(): Promise<void>
   /**
    * Physically deletes the instance without running model hooks.
+   * Rejects with `E_NESTED_FORCE_DELETE` in the same cases as `forceDelete()`.
    *
    * @example
    * ```ts
@@ -149,6 +153,8 @@ export type SoftDeletesConstructor<T extends NormalizeConstructor<typeof BaseMod
       SoftDeletesInstance & {
         /**
          * Marks a persisted instance as deleted through the normal model hooks.
+         * A hook that force-deletes the same instance before the soft-delete write rejects
+         * this call with `E_NESTED_FORCE_DELETE` and nothing is written.
          *
          * @example
          * ```ts

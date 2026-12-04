@@ -14,6 +14,7 @@ import {
   E_MODEL_FORCE_DELETED,
   E_MODEL_NOT_PERSISTED,
   E_MODEL_UNKNOWN_DELETION_STATE,
+  E_NESTED_FORCE_DELETE,
 } from './errors.ts'
 
 type LifecycleModel = InstanceType<typeof BaseModel> & { deletedAt?: DateTime | null }
@@ -30,7 +31,12 @@ type DeletionState =
 type DeleteMethod = 'delete' | 'deleteQuietly'
 
 type DeleteIntent =
-  | { kind: 'soft'; resetDeletedFlag: boolean }
+  | {
+      kind: 'soft'
+      resetDeletedFlag: boolean
+      /** Lucid's `$original` when the soft-delete save started; Lucid replaces it after the write. */
+      originalsBeforeWrite?: LifecycleModel['$original']
+    }
   | { kind: 'force'; delegation: 'pending' | 'consumed' }
 
 type DeleteOperation =
@@ -65,6 +71,14 @@ async function withDeleteIntent(
 
 export function isForceDeleting(model: LifecycleModel): boolean {
   return getDeleteIntent(model)?.kind === 'force'
+}
+
+/** True from the start of a soft delete until Lucid has written its timestamp. */
+function isBeforeSoftDeleteWrite(model: LifecycleModel): boolean {
+  const intent = getDeleteIntent(model)
+  if (intent?.kind !== 'soft') return false
+  const { originalsBeforeWrite } = intent
+  return originalsBeforeWrite === undefined || originalsBeforeWrite === model.$original
 }
 
 export function hasDeletionTime(model: LifecycleModel): boolean {
@@ -120,8 +134,9 @@ async function persistDeletedAt(
 }
 
 export async function saveSoftDelete(model: LifecycleModel): Promise<void> {
-  await persistDeletedAt(model, { deletedAt: DateTime.local() })
   const intent = getDeleteIntent(model)
+  if (intent?.kind === 'soft') intent.originalsBeforeWrite = model.$original
+  await persistDeletedAt(model, { deletedAt: DateTime.local() })
   if (intent?.kind === 'soft' && !model.$isDeleted) intent.resetDeletedFlag = true
 }
 
@@ -229,6 +244,8 @@ export async function forceDeleteModel(
   model: LifecycleModel,
   deleteFromModel: () => Promise<void>
 ): Promise<void> {
+  // A physical delete inside an unwritten soft delete would leave Lucid saving a deleted instance.
+  if (isBeforeSoftDeleteWrite(model)) throw new E_NESTED_FORCE_DELETE()
   return withDeleteIntent(model, { kind: 'force', delegation: 'pending' }, deleteFromModel)
 }
 

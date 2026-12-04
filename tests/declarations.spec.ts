@@ -72,6 +72,12 @@ test.group('Emitted declarations', () => {
         'Cannot restore a model without loading deletedAt; select deletedAt or call refresh()',
       ],
       [
+        new namespace.E_NESTED_FORCE_DELETE(),
+        namespace.NestedForceDeleteException,
+        'E_NESTED_FORCE_DELETE',
+        'Cannot force delete a model instance before its own soft delete is written; call forceDelete() instead of delete()',
+      ],
+      [
         new namespace.E_BULK_RECEIPT_REQUIRES_TRANSACTION(),
         namespace.BulkReceiptRequiresTransactionException,
         'E_BULK_RECEIPT_REQUIRES_TRANSACTION',
