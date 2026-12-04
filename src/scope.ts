@@ -27,7 +27,13 @@ type KnexBuilder = Query['knexQuery'] & {
   whereNotNull(reference: ReturnType<RawBuilderContract['toKnex']>): void
 }
 
-const scopedGroupLimits = new WeakMap<object, { source: KnexBuilder; mode: SoftDeletesMode }>()
+/**
+ * Group-limit scope state lives on the scoped inner Knex builder under a global key, like the
+ * mode, so every copy of this package loaded in one process reads the same state.
+ */
+const GROUP_LIMIT_SCOPE = Symbol.for('@kevinjohn/adonisjs-lucid-soft-delete/group-limit-scope')
+type GroupLimitScope = { source: KnexBuilder; mode: SoftDeletesMode }
+type ScopedKnexBuilder = KnexBuilder & { [GROUP_LIMIT_SCOPE]?: GroupLimitScope }
 
 /**
  * Detect Lucid's group-limit path for has-many, many-to-many and has-many-through relations. Lucid
@@ -77,22 +83,22 @@ function resolveReadScope(query: Query, mode: SoftDeletesMode, inner?: KnexBuild
   return { kind: 'filtered', filter: mode === 'only' ? 'whereNotNull' : 'whereNull', reference }
 }
 
-function applyGroupLimitScope(query: Query, inner: KnexBuilder): void {
-  const previous = scopedGroupLimits.get(inner)
+function applyGroupLimitScope(query: Query, inner: ScopedKnexBuilder): void {
+  const previous = inner[GROUP_LIMIT_SCOPE]
   const source = previous?.source ?? inner
   const mode = getSoftDeletesMode(query, source)
   if (previous?.mode === mode) return
 
   // Knex clones share the inner table. Build a scoped copy from Lucid's original so another
   // wrapper's mode can never change this query or erase a caller predicate.
-  const scoped = source.clone() as KnexBuilder
+  const scoped = source.clone() as ScopedKnexBuilder
   const scope = resolveReadScope(query, mode, source)
   if (scope.kind === 'filtered') {
     const { reference } = scope
     if (typeof reference === 'string') scoped[scope.filter](reference)
     else scoped[scope.filter](reference.toKnex(source.client))
   }
-  scopedGroupLimits.set(scoped, { source, mode })
+  scoped[GROUP_LIMIT_SCOPE] = { source, mode }
   query.knexQuery.from(scoped)
 }
 
@@ -116,8 +122,8 @@ export function reapplyScopeFilter(query: Query): void {
   // Lucid uses Knex's update method for increments and decrements as well.
   if (knex._method === 'del' || knex._method === 'update') return regroupPredicateStack(query)
   const table = knex._single?.table
-  if (table && typeof table === 'object' && scopedGroupLimits.has(table)) {
-    applyGroupLimitScope(query, table as KnexBuilder)
+  if (table && typeof table === 'object' && GROUP_LIMIT_SCOPE in table) {
+    applyGroupLimitScope(query, table as ScopedKnexBuilder)
   }
   regroupPredicateStack(query, () => resolveReadScope(query, getSoftDeletesMode(query)))
 }
