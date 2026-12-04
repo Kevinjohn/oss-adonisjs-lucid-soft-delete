@@ -4,6 +4,14 @@
 
 The next release is a 0.x minor (0.9.0): it contains breaking changes for call shapes that already read or wrote the wrong rows.
 
+### Changed
+
+- **Breaking:** `withTrashed()`, `onlyTrashed()` and `disableIgnore()` reject a builder passed to a
+  sub-query callback (`where`, `whereIn`, `whereExists`, `union` and the like) with
+  `E_NESTED_READ_MODE`. The mode was ignored there, so `forceDelete()` could
+  delete active rows.
+- **Breaking:** builder `softDelete()`, `restore()` and `forceDelete()` without `{ receipt: true }` reject joins, group by, having and union with `E_LIFECYCLE_WRITE_UNSUPPORTED`. PostgreSQL and SQLite dropped the join and wrote every matching row.
+
 ### Fixed
 
 - This version's provider and `extendModelQueryBuilder` reject a model composed by another package

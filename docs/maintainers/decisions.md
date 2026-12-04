@@ -217,6 +217,12 @@ This log records implementation decisions made during and after the delivery of 
 - **Reason:** Match AdonisJS mixin naming while the package is in pre-release. The `v0.4.0` archive still exposes `SoftDeletes`.
 - **Evidence:** `tests/package_exports.spec.ts` checks the built exports. The [installed-consumer fixture](../../examples/app/) compiles and exercises models composed with the renamed mixin.
 
+## 2026-12-04: Count-mode writes reject query shapes Knex rewrites per dialect
+
+- **Decision:** Builder `softDelete()`, `restore()` and `forceDelete()` without `{ receipt: true }` reject joins, group by, having and union with `E_LIFECYCLE_WRITE_UNSUPPORTED('joins, group by, having or union clauses')` on every dialect, before any statement. Order by stays allowed. Receipt mode keeps its own checks and error precedence.
+- **Reason:** Knex 3.3.0 drops joins from an update on PostgreSQL and SQLite but keeps them on MySQL, rewrites a PostgreSQL delete join to `USING` with every join operator forced to `=`, and drops group by and union from every update or delete. A joined `onlyTrashed().restore()` on PostgreSQL restored every trashed row. The package rule is that the affected rows never depend on the dialect, so the shapes reject everywhere, including MySQL joins that ran as written. This is a breaking change for those undocumented call shapes; the next release is a 0.x minor (#351).
+- **Evidence:** `tests/builder_lifecycle.spec.ts` covers each shape with each method, rows unchanged, and a `whereHas()` filter with order by that still writes.
+
 ## 2026-12-04: Reject models and query builder extensions from different package versions
 
 - **Decision:** The mixin sets an internal static under `Symbol.for('@kevinjohn/adonisjs-lucid-soft-delete/protocol')` to `PROTOCOL_VERSION` (`src/guard.ts`, not exported from the package root). The builder macros and the `applyWhere()` wrapper throw `E_PACKAGE_VERSION_MISMATCH` before any SQL when a model carries the `SOFT_DELETES` marker but a different or missing protocol version. Any change to the shape of state stored under a `Symbol.for` key bumps `PROTOCOL_VERSION` and renames the keys. The supported topology is one installed copy, and one protocol, per Lucid instance. The check runs on the provider side only: a provider from 0.8.0 or earlier has no protocol code and cannot detect a model from a newer version. `SOFT_DELETES` and `hasSoftDeletes()` are unchanged.
