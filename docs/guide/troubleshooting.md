@@ -36,6 +36,18 @@ Then restart the application so its provider boot sequence runs again. `withTras
 
 Source and tests: [provider](../../providers/lucid_soft_delete_provider.ts), [model builder bindings](../../src/bindings/model_query_builder.ts), [model API tests](../../tests/model.spec.ts), [builder macro check tests](../../tests/builder_macro_check.spec.ts).
 
+## A query rejects with `E_PACKAGE_VERSION_MISMATCH`
+
+**Likely cause:** Two versions of the package are installed. A model composed with `withSoftDeletes` from one version is queried through the provider or `extendModelQueryBuilder` from another, for example when a workspace package that exports models pins a different version. The versions keep read modes and scope state in different shapes, so a write could otherwise run without the selected mode and delete active rows. This version's provider and `extendModelQueryBuilder` reject a model from another version. A provider from 0.8.0 or earlier has no check: it cannot detect a model from a newer version, and its writes can still use the wrong mode. Only one installed copy per Lucid instance is supported.
+
+**Check:** List the installed copies, for example with `pnpm why @kevinjohn/adonisjs-lucid-soft-delete`. The error message names the model. Reads, `withTrashed()`, `onlyTrashed()`, builder lifecycle macros, relation sub-queries, and instance updates and deletes on that model reject before any SQL is sent.
+
+**Correction:** Install one version of the package for the application and every package that exports soft-delete models, then reinstall dependencies and restart the application.
+
+**Expected result:** A single installed copy composes the models and registers the builder macros, and queries run normally.
+
+Source and tests: [version check](../../src/guard.ts), [version handshake tests](../../tests/guard.spec.ts).
+
 ## Queries fail because `deleted_at` is missing or uses the wrong column
 
 **Likely cause:** The table has no nullable timestamp column, or the model's `deletedAt` property maps to a different database column than the migration created. By default the mixin maps `deletedAt` to `deleted_at`.
@@ -250,6 +262,28 @@ This marks the selected active related rows as trashed and leaves pivot rows int
 **Expected result:** The lifecycle macro operates on related model rows selected through the parent relation; the pivot table is not mistaken for the model table, and its foreign-key references are preserved.
 
 Source and tests: [relation lifecycle guard](../../src/bindings/model_query_builder.ts), [builder lifecycle relation tests](../../tests/builder_lifecycle.spec.ts).
+
+## A bulk lifecycle write rejects a join, group by, having or union
+
+**Likely cause:** Builder `softDelete()`, `restore()` and `forceDelete()` without `{ receipt: true }` reject joins, `groupBy()`, `having()` and unions with `E_LIFECYCLE_WRITE_UNSUPPORTED` before any statement. Knex drops a join from an update on PostgreSQL and SQLite, rewrites a PostgreSQL delete join with equality operators, and drops group by and union from every update or delete, so the write would change different rows on each database.
+
+**Check:** Look for `join()`, `leftJoin()`, `joinRaw()`, `groupBy()`, `having()`, `union()` or `unionAll()` on the builder, including clauses added by a shared query helper or a model scope.
+
+**Correction:** Express the filter as a sub-query on the model's own table, for example through a relation with `whereHas()`:
+
+```ts
+// Contextual fragment: Post.restoreRequests is a has-many relation.
+await Post.query()
+  .onlyTrashed()
+  .whereHas('restoreRequests', (requests) => requests.where('approved', true))
+  .restore()
+```
+
+Or select the IDs with the joined read first, then write by those IDs with a plain builder.
+
+**Expected result:** The write changes only the rows the filter selects, on every supported database.
+
+Source and tests: [count-mode query checks](../../src/bindings/model_query_builder.ts), [builder lifecycle tests](../../tests/builder_lifecycle.spec.ts).
 
 ## A receipt call is rejected or throws E_BULK_RECEIPT_DIVERGED
 

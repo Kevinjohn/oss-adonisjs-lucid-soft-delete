@@ -20,7 +20,7 @@ import {
   restoreModel,
   saveSoftDelete,
 } from './instance_lifecycle.ts'
-import { SOFT_DELETES } from './guard.ts'
+import { PROTOCOL, PROTOCOL_VERSION, SOFT_DELETES } from './guard.ts'
 import { extendModelQueryBuilder } from './bindings/model_query_builder.ts'
 import type { SoftDeletesConstructor } from './types.ts'
 
@@ -31,6 +31,9 @@ import type { SoftDeletesConstructor } from './types.ts'
  * and clones keep the filter when the provider is not registered. The provider stays the
  * documented install path and registers the same extensions at boot; registration runs once.
  * Applications own authorisation and transactions.
+ * Install one copy of the package per Lucid instance. This version's provider and
+ * `extendModelQueryBuilder` reject a model from another version with `E_PACKAGE_VERSION_MISMATCH`;
+ * a provider from 0.8.0 or earlier has no check and cannot detect a newer model.
  *
  * @example
  * ```ts
@@ -49,6 +52,7 @@ export function withSoftDeletes<T extends NormalizeConstructor<typeof BaseModel>
   class ModelWithSoftDeletes extends superclass {
     declare static $hooks: LucidModel['$hooks']
     static [SOFT_DELETES] = true as const
+    static [PROTOCOL] = PROTOCOL_VERSION
 
     @beforeFind()
     @beforeFetch()

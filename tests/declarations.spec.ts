@@ -72,6 +72,12 @@ test.group('Emitted declarations', () => {
         'Cannot restore a model without loading deletedAt; select deletedAt or call refresh()',
       ],
       [
+        new namespace.E_NESTED_READ_MODE(),
+        namespace.NestedReadModeException,
+        'E_NESTED_READ_MODE',
+        'Select withTrashed(), onlyTrashed() or disableIgnore() on the root query or a relation query, not inside a sub-query callback such as where, whereIn, whereExists or union',
+      ],
+      [
         new namespace.E_BULK_RECEIPT_REQUIRES_TRANSACTION(),
         namespace.BulkReceiptRequiresTransactionException,
         'E_BULK_RECEIPT_REQUIRES_TRANSACTION',
@@ -88,6 +94,12 @@ test.group('Emitted declarations', () => {
         namespace.BulkReceiptDivergedException,
         'E_BULK_RECEIPT_DIVERGED',
         'Bulk lifecycle write changed 1 rows but 2 were selected; roll back the transaction',
+      ],
+      [
+        new namespace.E_PACKAGE_VERSION_MISMATCH('Post'),
+        namespace.PackageVersionMismatchException,
+        'E_PACKAGE_VERSION_MISMATCH',
+        'Post and the query builder extensions come from different versions of @kevinjohn/adonisjs-lucid-soft-delete',
       ],
     ] as const
 
