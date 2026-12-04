@@ -15,6 +15,7 @@ export {
   E_MODEL_FORCE_DELETED,
   E_MODEL_NOT_PERSISTED,
   E_MODEL_UNKNOWN_DELETION_STATE,
+  E_NESTED_READ_MODE,
 } from './src/errors.ts'
 export type {
   BulkReceipt,

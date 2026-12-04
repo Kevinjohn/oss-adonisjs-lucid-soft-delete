@@ -24,6 +24,8 @@ declare module '@adonisjs/lucid/types/model' {
   > {
     /**
      * Includes active and trashed rows in this query.
+     * Select the mode on the root query or a relation query; a sub-query callback such as `where`,
+     * `whereIn`, `whereExists` or `union` rejects with `E_NESTED_READ_MODE`.
      *
      * @example
      * ```ts
@@ -33,6 +35,8 @@ declare module '@adonisjs/lucid/types/model' {
     withTrashed(this: { model: SoftDeletesModel }): this
     /**
      * Includes only trashed rows in this query.
+     * Select the mode on the root query or a relation query; a sub-query callback such as `where`,
+     * `whereIn`, `whereExists` or `union` rejects with `E_NESTED_READ_MODE`.
      *
      * @example
      * ```ts
@@ -95,6 +99,8 @@ declare module '@adonisjs/lucid/orm' {
   export interface ModelQueryBuilder {
     /**
      * Includes active and trashed rows in this query.
+     * Select the mode on the root query or a relation query; a sub-query callback such as `where`,
+     * `whereIn`, `whereExists` or `union` rejects with `E_NESTED_READ_MODE`.
      *
      * @example
      * ```ts
@@ -104,6 +110,8 @@ declare module '@adonisjs/lucid/orm' {
     withTrashed(this: this & { model: SoftDeletesModel }): this
     /**
      * Includes only trashed rows in this query.
+     * Select the mode on the root query or a relation query; a sub-query callback such as `where`,
+     * `whereIn`, `whereExists` or `union` rejects with `E_NESTED_READ_MODE`.
      *
      * @example
      * ```ts
