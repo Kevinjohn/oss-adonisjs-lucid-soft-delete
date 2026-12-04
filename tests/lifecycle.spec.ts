@@ -629,6 +629,30 @@ test.group('Soft-delete lifecycle', (group) => {
     assert.isNull(stored.deleted_at)
   })
 
+  test('restores a locally trashed model whose deletedAt was cleared in memory', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const record = await seedRecord('local-trashed-cleared')
+    await record.delete()
+    record.merge({ username: 'renamed-local-trashed', deletedAt: null })
+    LifecycleRecord.events = []
+
+    assert.strictEqual(await record.restore(), record)
+
+    assert.deepEqual(LifecycleRecord.events, [
+      'beforeUpdate',
+      'beforeSave',
+      'afterUpdate',
+      'afterSave',
+    ])
+    assert.isFalse(record.$isDirty)
+    const stored = await db.from('users').where('id', record.id).firstOrFail()
+    assert.isNull(stored.deleted_at)
+    assert.equal(stored.username, 'renamed-local-trashed')
+  })
+
   test('keeps a cleared deletedAt on a locally saved model a no-op restore', async ({ assert }) => {
     const statements: string[] = []
     const db = await createDatabase((event) => statements.push(event.sql))

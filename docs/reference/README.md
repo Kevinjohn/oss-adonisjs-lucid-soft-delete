@@ -179,9 +179,9 @@ await user.deleteQuietly()
 Clears `deletedAt` on a persisted trashed instance.
 
 - **Eligible state:** Persisted and not physically deleted, with `deletedAt` loaded for fetched instances. Unpersisted models reject with `E_MODEL_NOT_PERSISTED`; force-deleted instances reject with `E_MODEL_FORCE_DELETED`; fetched projections without the deletion property reject with `E_MODEL_UNKNOWN_DELETION_STATE`.
-- **Return/no-op:** `Promise<this>`. An active persisted model returns itself without a write. A trashed model clears the timestamp and returns itself. A model loaded trashed, or loaded without `deletedAt`, whose `deletedAt` was set to `null` in memory is still saved.
+- **Return/no-op:** `Promise<this>`. An active persisted model returns itself without a write. A trashed model clears the timestamp and returns itself. A model whose `deletedAt` was loaded or saved non-null, or a fetched model loaded without `deletedAt`, is still saved after its `deletedAt` is set to `null` in memory.
 - **Hooks:** The save uses Lucid's update/save hook order: `beforeUpdate` → `beforeSave` → database write → `afterUpdate` → `afterSave`. Errors propagate; an after-hook may fail after the write.
-- **Dirty fields and timestamps:** A restore write also saves other dirty attributes, advances configured `updatedAt`, and uses column `prepare`. Active no-op restores do not save dirty fields; a locally created model whose `deletedAt` was set to `null` is such a no-op.
+- **Dirty fields and timestamps:** A restore write also saves other dirty attributes, advances configured `updatedAt`, and uses column `prepare`. Active no-op restores do not save dirty fields; a locally created model that was never trashed (its `deletedAt` was never set or saved) is such a no-op after `deletedAt` is set to `null`.
 - **Client:** Uses the instance's client and therefore honors an attached transaction.
 - **Quiet behavior:** Use `restoreQuietly()` when the restore save should omit model hooks.
 
@@ -205,9 +205,9 @@ Refresh cannot recover a physically deleted row. Resolve unique-value conflicts 
 Clears `deletedAt` on a persisted trashed instance using Lucid's `saveQuietly()`.
 
 - **Eligible state:** Identical to `restore()` (`E_MODEL_NOT_PERSISTED`, `E_MODEL_FORCE_DELETED`, `E_MODEL_UNKNOWN_DELETION_STATE`).
-- **Return/no-op:** `Promise<this>`. An active persisted model returns itself without a write. A model loaded trashed, or loaded without `deletedAt`, whose `deletedAt` was set to `null` in memory is still saved.
+- **Return/no-op:** `Promise<this>`. An active persisted model returns itself without a write. A model whose `deletedAt` was loaded or saved non-null, or a fetched model loaded without `deletedAt`, is still saved after its `deletedAt` is set to `null` in memory.
 - **Hooks:** No model hooks run. Errors from the persistence operation propagate.
-- **Dirty fields and timestamps:** A restore write saves other dirty attributes, advances configured `updatedAt`, and uses column `prepare`. Active no-op restores write nothing; a locally created model whose `deletedAt` was set to `null` is such a no-op.
+- **Dirty fields and timestamps:** A restore write saves other dirty attributes, advances configured `updatedAt`, and uses column `prepare`. Active no-op restores write nothing; a locally created model that was never trashed (its `deletedAt` was never set or saved) is such a no-op after `deletedAt` is set to `null`.
 - **Client:** Uses the instance's client and honors an attached transaction.
 
 ```ts
