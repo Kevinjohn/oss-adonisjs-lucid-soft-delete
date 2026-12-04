@@ -70,7 +70,7 @@ test.group('Installed transactional lifecycle', (group) => {
   })
   for (const action of actions) {
     for (const outcome of ['commit', 'rollback', 'policyReject'] as const) {
-      test(`${action} with caller bookkeeping: ${outcome}`, async ({ assert }) => {
+      test(`${action} with caller bookkeeping: ${outcome}`, async ({ assert, db: dbAssert }) => {
         const { selected, other, child, otherChild } = await seed()
         const restoring = action === 'instanceRestore' || action === 'builderRestore'
         if (restoring) await selected.delete()
@@ -104,15 +104,16 @@ test.group('Installed transactional lifecycle', (group) => {
             outcome === 'rollback' ? 'bookkeeping rejected' : 'policy rejected'
           )
         const after = await db.from('lifecycle_parents').orderBy('id')
-        const notes = await db.from('lifecycle_notes')
         if (outcome !== 'commit') {
           assert.deepEqual(after, before)
-          assert.deepEqual(notes, [])
+          await dbAssert.assertCount('lifecycle_notes', 0)
         } else {
-          assert.lengthOf(notes, 1)
-          assert.equal(notes[0].tenant_id, 1)
-          assert.equal(notes[0].parent_id, selected.id)
-          assert.equal(notes[0].action, action)
+          await dbAssert.assertCount('lifecycle_notes', 1)
+          await dbAssert.assertHas('lifecycle_notes', {
+            tenant_id: 1,
+            parent_id: selected.id,
+            action,
+          })
           const remaining = await Parent.withTrashed()
             .where('tenantId', 1)
             .where('id', selected.id)

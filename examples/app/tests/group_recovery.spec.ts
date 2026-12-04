@@ -71,6 +71,7 @@ test.group('Application-owned group recovery', (suite) => {
 
   test('associates only selected rows newly deleted for the requested tenant', async ({
     assert,
+    db: dbAssert,
   }) => {
     const selected = await seed(41, 'selected')
     const alreadyDeleted = await seed(41, 'already', DateTime.fromISO('2026-01-03T00:00:00.000Z'))
@@ -85,13 +86,9 @@ test.group('Application-owned group recovery', (suite) => {
       })
     })
 
-    const storedGroup = await db.from('recovery_groups').where('id', groupId).first()
-    const associations = await db.from('recovery_records').where('group_id', groupId)
-    assert.equal(storedGroup.status, 'usable')
-    assert.deepEqual(
-      associations.map((row) => row.record_id),
-      [selected.id]
-    )
+    await dbAssert.assertHas('recovery_groups', { id: groupId, status: 'usable' })
+    await dbAssert.assertHas('recovery_records', { group_id: groupId }, 1)
+    await dbAssert.assertHas('recovery_records', { group_id: groupId, record_id: selected.id })
     assert.isTrue(await isTrashed(selected.id))
     assert.isTrue(await isTrashed(alreadyDeleted.id))
     assert.isFalse(await isTrashed(otherTenant.id))
@@ -102,6 +99,7 @@ test.group('Application-owned group recovery', (suite) => {
   test('restores a group once with original IDs and timestamps, then creates a fresh group on re-delete', async ({
     assert,
     cleanup,
+    db: dbAssert,
   }) => {
     const previousNow = Settings.now
     Settings.now = () => Date.parse('2026-05-06T07:08:09.000Z')
@@ -142,7 +140,7 @@ test.group('Application-owned group recovery', (suite) => {
     assert.isTrue(restored.every((row) => !row.trashed))
     assert.isTrue(restored.every((row) => row.archivedAt!.toISO() === originalTimestamp.toISO()))
     assert.equal(await getRecoveryStatus(originalGroup), 'consumed')
-    assert.isEmpty(await db.from('recovery_records').where('group_id', originalGroup))
+    await dbAssert.assertMissing('recovery_records', { group_id: originalGroup })
     await assert.rejects(
       () => db.transaction((trx) => restoreGroup(trx, { tenantId: 7, groupId: originalGroup })),
       'Recovery group is missing or already consumed'
@@ -176,6 +174,7 @@ test.group('Application-owned group recovery', (suite) => {
 
   test('restoring one usable group preserves another usable group in the same tenant', async ({
     assert,
+    db: dbAssert,
   }) => {
     const first = await seed(8, 'first group')
     const second = await seed(8, 'second group')
@@ -193,7 +192,7 @@ test.group('Application-owned group recovery', (suite) => {
     assert.equal(restored, 1)
     assert.isFalse(await isTrashed(first.id))
     assert.equal(await getRecoveryStatus(firstGroup), 'consumed')
-    assert.isEmpty(await db.from('recovery_records').where('group_id', firstGroup))
+    await dbAssert.assertMissing('recovery_records', { group_id: firstGroup })
     assert.deepEqual(await db.from('lifecycle_parents').where('id', second.id), secondBefore)
     assert.deepEqual(
       await db.from('recovery_records').where('group_id', secondGroup),
@@ -334,6 +333,7 @@ test.group('Application-owned group recovery', (suite) => {
 
   test('rolls row changes and recovery bookkeeping back together on delete and restore', async ({
     assert,
+    db: dbAssert,
   }) => {
     const row = await seed(11, 'rollback')
     const beforeDeleteRows = await db.from('lifecycle_parents').where('tenant_id', 11)
@@ -347,8 +347,8 @@ test.group('Application-owned group recovery', (suite) => {
       'reject delete'
     )
     assert.deepEqual(await db.from('lifecycle_parents').where('tenant_id', 11), beforeDeleteRows)
-    assert.isNull(await db.from('recovery_groups').where('id', groupId).first())
-    assert.isEmpty(await db.from('recovery_records').where('record_id', row.id))
+    await dbAssert.assertMissing('recovery_groups', { id: groupId })
+    await dbAssert.assertMissing('recovery_records', { record_id: row.id })
 
     await db.transaction(async (trx) => {
       groupId = await deleteGroup(trx, { tenantId: 11, ids: [row.id], label: 'restore rollback' })
@@ -466,7 +466,7 @@ test.group('Application-owned group recovery', (suite) => {
     assert.deepEqual(await db.from('recovery_groups').where('id', groupId), beforeGroup)
   })
 
-  test('rejects a group with no row IDs or no active rows', async ({ assert }) => {
+  test('rejects a group with no row IDs or no active rows', async ({ assert, db: dbAssert }) => {
     const trashed = await seed(61, 'trashed', DateTime.fromISO('2026-01-03T00:00:00.000Z'))
 
     await assert.rejects(
@@ -480,7 +480,7 @@ test.group('Application-owned group recovery', (suite) => {
         ),
       'No active rows were deleted for this recovery group'
     )
-    assert.isEmpty(await db.from('recovery_groups').where('tenant_id', 61))
+    await dbAssert.assertMissing('recovery_groups', { tenant_id: 61 })
   })
 
   test('refuses to restore a group without associations or one whose rows were restored elsewhere', async ({
