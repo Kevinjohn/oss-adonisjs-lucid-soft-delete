@@ -8,7 +8,14 @@
  */
 
 import { compose } from '@adonisjs/core/helpers'
-import { afterDelete, BaseModel, beforeDelete, column } from '@adonisjs/lucid/orm'
+import {
+  afterDelete,
+  afterSave,
+  BaseModel,
+  beforeDelete,
+  beforeSave,
+  column,
+} from '@adonisjs/lucid/orm'
 import { test } from '@japa/runner'
 import { withSoftDeletes } from '../src/mixin.ts'
 import { errors } from '../index.ts'
@@ -20,6 +27,8 @@ test.group('Instance lifecycle re-entry and stale projections', (group) => {
 
     static beforeDeletion?: (record: Character) => Promise<void>
     static afterDeletion?: (record: Character) => Promise<void>
+    static beforeSaving?: (record: Character) => Promise<void>
+    static afterSaving?: (record: Character) => Promise<void>
 
     @column({ isPrimary: true })
     declare id: number
@@ -39,12 +48,24 @@ test.group('Instance lifecycle re-entry and stale projections', (group) => {
     static async runAfterDeletion(record: Character) {
       await this.afterDeletion?.(record)
     }
+
+    @beforeSave()
+    static async runBeforeSaving(record: Character) {
+      await this.beforeSaving?.(record)
+    }
+
+    @afterSave()
+    static async runAfterSaving(record: Character) {
+      await this.afterSaving?.(record)
+    }
   }
 
   group.each.setup(() => {
     return () => {
       Character.beforeDeletion = undefined
       Character.afterDeletion = undefined
+      Character.beforeSaving = undefined
+      Character.afterSaving = undefined
     }
   })
 
@@ -99,6 +120,61 @@ test.group('Instance lifecycle re-entry and stale projections', (group) => {
     assert.isFalse(beast.$forceDelete)
     assert.isNull(await Character.withTrashed().where('id', beast.id).first())
     await assert.rejects(() => beast.restore(), errors.E_MODEL_FORCE_DELETED)
+  })
+
+  test('rejects a force delete started in beforeDelete of the same soft delete', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const wanda = await Character.create({ username: 'Wanda', email: 'wanda@example.test' })
+    const events: string[] = []
+    Character.beforeDeletion = async (record) => {
+      events.push('beforeDelete')
+      if (!record.$forceDelete) await record.forceDelete()
+    }
+    Character.afterDeletion = async () => {
+      events.push('afterDelete')
+    }
+
+    let error: unknown
+    try {
+      await wanda.delete()
+    } catch (caught) {
+      error = caught
+    }
+
+    assert.instanceOf(error, errors.E_NESTED_FORCE_DELETE)
+    assert.equal((error as { code: string }).code, 'E_NESTED_FORCE_DELETE')
+    assert.deepEqual(events, ['beforeDelete'])
+    assert.isFalse(wanda.$isDeleted)
+    assert.isFalse(wanda.trashed)
+    const stored = await Character.findOrFail(wanda.id)
+    assert.isNull(stored.deletedAt)
+  })
+
+  test('rejects a force delete before the soft-delete write and keeps one after it', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const pietro = await Character.create({ username: 'Pietro', email: 'pietro@example.test' })
+    const lorna = await Character.create({ username: 'Lorna', email: 'lorna@example.test' })
+    Character.beforeSaving = async (record) => {
+      if (record === pietro) await record.forceDeleteQuietly()
+    }
+    Character.afterSaving = async (record) => {
+      if (record === lorna) await record.forceDeleteQuietly()
+    }
+
+    await assert.rejects(() => pietro.delete(), errors.E_NESTED_FORCE_DELETE)
+    await lorna.delete()
+
+    assert.isFalse(pietro.$isDeleted)
+    const stored = await Character.findOrFail(pietro.id)
+    assert.isNull(stored.deletedAt)
+    assert.isTrue(lorna.$isDeleted)
+    assert.isNull(await Character.withTrashed().where('id', lorna.id).first())
   })
 
   test('keeps force intent scoped to its call while another delete runs', async ({ assert }) => {

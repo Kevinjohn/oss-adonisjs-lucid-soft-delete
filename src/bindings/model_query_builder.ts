@@ -11,7 +11,7 @@ import {
   executeWithReceipt,
 } from '../receipts.ts'
 import { E_LIFECYCLE_WRITE_UNSUPPORTED, E_MODEL_SOFT_DELETE } from '../errors.ts'
-import { hasSoftDeletes } from '../guard.ts'
+import { assertSameProtocol, hasSoftDeletes } from '../guard.ts'
 import type { BulkReceiptOptions, SoftDeletesModel } from '../types.ts'
 import { getSoftDeletesMode, setSoftDeletesMode } from '../mode.ts'
 import { installQueryBuilderPatch } from '../prototype_patch.ts'
@@ -19,12 +19,13 @@ import { qualifyColumnReference } from '../table_reference.ts'
 import { addScopeFilter, groupCallerPredicates, hasRequiredEquality } from '../where_stack.ts'
 
 /**
- * Raises exception when model not with soft delete
+ * Raises exception when model not with soft delete, or when another package version composed it
  */
 function assertSoftDeleteModel(model: LucidModel) {
   if (!hasSoftDeletes(model)) {
     throw new E_MODEL_SOFT_DELETE(model.name)
   }
+  assertSameProtocol(model)
 }
 
 /**
@@ -88,9 +89,28 @@ function assertSupportedRowWindow(query: ModelQueryBuilderContract<LucidModel>) 
   return singleRow
 }
 
+const REJECTED_COUNT_GROUPINGS = new Set(['join', 'group', 'having', 'union'])
+
+/**
+ * Knex drops joins from an update on PostgreSQL and SQLite, rewrites a PostgreSQL delete join to
+ * `USING` with equality operators, and drops group by and union from every update or delete.
+ * Reject them in count mode so the affected rows never depend on the dialect. Order by has no
+ * row window to change, so it stays allowed.
+ */
+function assertSupportedCountQuery(query: ModelQueryBuilderContract<LucidModel>) {
+  const statements = (query.knexQuery as unknown as { _statements: { grouping: string }[] })
+    ._statements
+  if (statements.some((statement) => REJECTED_COUNT_GROUPINGS.has(statement.grouping))) {
+    throw new E_LIFECYCLE_WRITE_UNSUPPORTED('joins, group by, having or union clauses')
+  }
+  return assertSupportedRowWindow(query)
+}
+
 /**
  * Registers the soft-delete macros and query wrappers on a Lucid model query builder.
- * The package provider calls this during boot. Call it directly for a standalone Lucid setup.
+ * `withSoftDeletes()` calls this for Lucid's `ModelQueryBuilder` when a model composes the
+ * mixin, and the package provider calls it during boot. A second call on the same builder
+ * changes nothing. Call it directly for a custom builder class or a standalone Lucid setup.
  *
  * @example
  * ```ts
@@ -109,7 +129,7 @@ const macros = {
     const receipt = requireValidReceiptMode(options)
     assertLifecycleWriteSupported(this)
     if (receipt) assertReceiptSupported(this)
-    else assertSupportedRowWindow(this)
+    else assertSupportedCountQuery(this)
     const column = this.model.$getColumn('deletedAt')!.columnName
     const target = receipt ? this.clone() : this
     addScopeFilter(target, 'whereNotNull', qualifyColumnReference(target, { column }))
@@ -122,7 +142,7 @@ const macros = {
     const receipt = requireValidReceiptMode(options)
     assertLifecycleWriteSupported(this)
     if (receipt) assertReceiptSupported(this)
-    else assertSupportedRowWindow(this)
+    else assertSupportedCountQuery(this)
     const column = this.model.$getColumn('deletedAt')!.columnName
     if (getSoftDeletesMode(this) === 'only')
       return receipt ? { count: 0, ids: [], deletedAt: null } : 0
@@ -140,7 +160,7 @@ const macros = {
     const receipt = requireValidReceiptMode(options)
     assertLifecycleWriteSupported(this)
     if (receipt) assertReceiptSupported(this)
-    const clearRelationLimit = !receipt && assertSupportedRowWindow(this)
+    const clearRelationLimit = !receipt && assertSupportedCountQuery(this)
     const column = this.model.$getColumn('deletedAt')!.columnName
     const target = receipt || clearRelationLimit ? this.clone() : this
     if (clearRelationLimit) target.clearLimit()

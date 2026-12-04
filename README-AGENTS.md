@@ -8,7 +8,7 @@ Requires Node.js 24+, AdonisJS 7 and Lucid 22; supported test databases are SQLi
 
 ## Requirements
 
-Use peer dependencies `@adonisjs/core` 7, `@adonisjs/lucid` 22 and `luxon` `^3.4.4`. The optional TypeScript peer range is `^5.9.3 || ^6.0.3`. Compose `withSoftDeletes` with `BaseModel`, map nullable `deletedAt` to `deleted_at`, and register the package provider before using query builder macros.
+Use peer dependencies `@adonisjs/core` 7, `@adonisjs/lucid` 22 and `luxon` `^3.4.4`. The optional TypeScript peer range is `^5.9.3 || ^6.0.3`. Compose `withSoftDeletes` with `BaseModel`, map nullable `deletedAt` to `deleted_at`, and register the package provider; composing the mixin also registers the query builder macros.
 
 ## Install
 
@@ -39,7 +39,7 @@ Follow the [getting started guide](https://github.com/Kevinjohn/oss-adonisjs-luc
 
 ## Source map
 
-`src/mixin.ts` defines the mixin and instance lifecycle; `src/scope.ts` and `src/sub_query_scope.ts` apply the soft-delete read filter to model queries and relation subqueries; `src/receipts.ts` handles bulk receipts; `src/bindings/model_query_builder.ts` defines the query builder macros. The provider registers them during boot and carries the Lucid type augmentation and `tests/` covers behavior, tooling and types.
+`src/mixin.ts` defines the mixin and instance lifecycle; `src/scope.ts` and `src/sub_query_scope.ts` apply the soft-delete read filter to model queries and relation subqueries; `src/receipts.ts` handles bulk receipts; `src/bindings/model_query_builder.ts` defines the query builder macros. The mixin and the provider register them and carries the Lucid type augmentation and `tests/` covers behavior, tooling and types.
 
 ## Further reading
 
