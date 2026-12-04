@@ -41,6 +41,25 @@ test.group('Query builder patch', () => {
     assert.deepEqual(Reflect.ownKeys(ChildBuilder.prototype), ['constructor'])
   })
 
+  test('a second package copy keeps the first copy wrappers and macros', async ({ assert }) => {
+    class IsolatedBuilder extends Builder {}
+    extendModelQueryBuilder(IsolatedBuilder)
+    const prototype = IsolatedBuilder.prototype as unknown as Record<PropertyKey, unknown>
+    const first = new Map(Reflect.ownKeys(prototype).map((key) => [key, prototype[key as string]]))
+    const copy = new URL('../src/bindings/model_query_builder.ts?copy=1', import.meta.url).href
+    const second = (await import(copy)) as {
+      extendModelQueryBuilder: typeof extendModelQueryBuilder
+    }
+    assert.notStrictEqual(second.extendModelQueryBuilder, extendModelQueryBuilder)
+
+    second.extendModelQueryBuilder(IsolatedBuilder)
+
+    assert.deepEqual(Reflect.ownKeys(prototype), [...first.keys()])
+    for (const [key, value] of first) {
+      assert.strictEqual(prototype[key as string], value, `${String(key)} changed`)
+    }
+  })
+
   test('a failure preparing the second wrapper leaves a clean prototype and allows retry', ({
     assert,
   }) => {

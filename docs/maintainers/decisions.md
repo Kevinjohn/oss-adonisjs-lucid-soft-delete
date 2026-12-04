@@ -216,3 +216,33 @@ This log records implementation decisions made during and after the delivery of 
 - **Decision:** Export the model mixin as `withSoftDeletes` in the next release and retain the existing public type names. Use the [Unreleased upgrade example](../../CHANGELOG.md#unreleased) to update model imports and composition calls.
 - **Reason:** Match AdonisJS mixin naming while the package is in pre-release. The `v0.4.0` archive still exposes `SoftDeletes`.
 - **Evidence:** `tests/package_exports.spec.ts` checks the built exports. The [installed-consumer fixture](../../examples/app/) compiles and exercises models composed with the renamed mixin.
+
+## 2026-12-04: Count-mode writes reject query shapes Knex rewrites per dialect
+
+- **Decision:** Builder `softDelete()`, `restore()` and `forceDelete()` without `{ receipt: true }` reject joins, group by, having and union with `E_LIFECYCLE_WRITE_UNSUPPORTED('joins, group by, having or union clauses')` on every dialect, before any statement. Order by stays allowed. Receipt mode keeps its own checks and error precedence.
+- **Reason:** Knex 3.3.0 drops joins from an update on PostgreSQL and SQLite but keeps them on MySQL, rewrites a PostgreSQL delete join to `USING` with every join operator forced to `=`, and drops group by and union from every update or delete. A joined `onlyTrashed().restore()` on PostgreSQL restored every trashed row. The package rule is that the affected rows never depend on the dialect, so the shapes reject everywhere, including MySQL joins that ran as written. This is a breaking change for those undocumented call shapes; the next release is a 0.x minor (#351).
+- **Evidence:** `tests/builder_lifecycle.spec.ts` covers each shape with each method, rows unchanged, and a `whereHas()` filter with order by that still writes.
+
+## 2026-12-04: Reject models and query builder extensions from different package versions
+
+- **Decision:** The mixin sets an internal static under `Symbol.for('@kevinjohn/adonisjs-lucid-soft-delete/protocol')` to `PROTOCOL_VERSION` (`src/guard.ts`, not exported from the package root). The builder macros and the `applyWhere()` wrapper throw `E_PACKAGE_VERSION_MISMATCH` before any SQL when a model carries the `SOFT_DELETES` marker but a different or missing protocol version. Any change to the shape of state stored under a `Symbol.for` key bumps `PROTOCOL_VERSION` and renames the keys. The supported topology is one installed copy, and one protocol, per Lucid instance. The check runs on the provider side only: a provider from 0.8.0 or earlier has no protocol code and cannot detect a model from a newer version. `SOFT_DELETES` and `hasSoftDeletes()` are unchanged.
+- **Reason:** Installed copies share the global keys but not the shapes stored under them. A 0.7.0 model used with the 0.8.0 macros stored its mode where the macro could not read it, so `onlyTrashed().forceDelete()` ran in default mode and deleted the active row. A protocol check rejects the mix instead of falling back to the default mode.
+- **Evidence:** The `Package version handshake` group in `tests/guard.spec.ts` covers a model with an older protocol and one with none: read modes, lifecycle macros, reads, a plain parent's `whereHas()`, and instance updates and deletes reject, and the rejected writes leave every row unchanged; a model from this version runs every macro and read.
+
+## 2026-12-04: Register the query builder extensions when a model composes the mixin
+
+- **Decision:** `withSoftDeletes()` calls `extendModelQueryBuilder(ModelQueryBuilder)`. The provider and the standalone `./bindings` call stay; registration is idempotent, so the second call changes no prototype property. The first package copy to register keeps both its wrappers and its macros: each carries a global marker, and a later copy skips a marked property.
+- **Reason:** Without the provider, a composed model filtered root reads through its fetch hooks, but a plain parent's `whereHas()` and `withCount()` on a soft-deletable child, `clone()` modes and hook-appended ORs ran no package code and returned trashed rows without an error. A check inside the mixin's hooks cannot see those paths, so the mixin installs the patch instead of rejecting.
+- **Evidence:** `tests/fixtures/mixin_app.ts` (run by `tests/provider.spec.ts`) composes models in a process that never boots the provider; `tests/fixtures/provider_app.ts` checks that composing after provider boot leaves every prototype descriptor unchanged; `tests/prototype_patch.spec.ts` checks that a second module copy changes no wrapper or macro.
+
+## 2026-12-04: Instance lifecycle follows Lucid's last-writer-wins save
+
+- **Decision:** Instance `delete()`, `deleteQuietly()`, `restore()` and `restoreQuietly()` decide from the loaded state and save by primary key without re-checking the row. Document this in the shipped `SoftDeletesInstance` TSDoc and the API reference, and point callers who need confirmation to a locked fetch inside a transaction or to builder `restore({ receipt: true })`.
+- **Reason:** Lucid's adapter discards the affected-row count of an instance update (`orm/adapter/index.js`), so a restore after a concurrent purge resolves and runs its save hooks. Confirming the write would need a conditional update outside Lucid's `save()`, which would drop model hooks, dirty-field saving and `updatedAt` handling.
+- **Evidence:** `tests/lifecycle.spec.ts` characterises a restore after a purge: it resolves, runs the save hooks and leaves no row. `tests/api_examples.spec.ts` type-checks the locked-restore TSDoc example.
+
+## 2026-12-04: Keep group-limit scope state on the scoped inner builder
+
+- **Decision:** Store the group-limit scope's source builder and mode on the scoped inner Knex builder under the global `Symbol.for('@kevinjohn/adonisjs-lucid-soft-delete/group-limit-scope')` key, replacing a module-level `WeakMap`. The value shape (`{ source, mode }`) is shared across package copies like the mode and wrapper keys, so changing it is a cross-copy protocol change.
+- **Reason:** The query builder wrapper is registered once per process under a global key, so it can belong to a different copy of the package than the model's fetch hook. A module map hid one copy's scope from the other, and SQL previews of group-limited relations kept the old filter after a mode change (#359).
+- **Evidence:** `tests/group_limit.spec.ts` scopes a group-limited query through a second instance of `src/scope.ts` and checks the stored mode, the preview after `onlyTrashed()`, the executed rows and clone independence.

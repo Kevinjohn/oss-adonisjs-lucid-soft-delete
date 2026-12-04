@@ -50,7 +50,30 @@ export type SoftDeletesModel = LucidModel & {
   readonly [SOFT_DELETES]: true
 }
 
-/** Instance lifecycle methods and state provided by `withSoftDeletes`. */
+/**
+ * Instance lifecycle methods and state provided by `withSoftDeletes`.
+ *
+ * Instance methods act on the loaded state. They save by primary key with Lucid's
+ * last-writer-wins `save()` and do not re-check the row: a `restore()` after another process
+ * purged the row resolves and runs its save hooks. When the caller needs confirmation, lock the
+ * row inside a transaction and act on that instance, or use builder `restore({ receipt: true })`.
+ *
+ * Lucid's `lockForUpdate()` keeps the default filter, so it rejects a trashed instance with
+ * Lucid's `E_MODEL_DELETED` without calling its callback. Lock a trashed row with
+ * `withTrashed()` inside a transaction, as in the example, and restore that instance.
+ *
+ * @example
+ * ```ts
+ * await User.transaction(async (trx) => {
+ *   const locked = await User.query({ client: trx })
+ *     .withTrashed()
+ *     .where('id', 42)
+ *     .forUpdate()
+ *     .firstOrFail()
+ *   await locked.restore()
+ * })
+ * ```
+ */
 export interface SoftDeletesInstance {
   /** Deletion time; null is active, while undefined can mean an omitted projection. */
   deletedAt?: DateTime | null
@@ -60,6 +83,8 @@ export interface SoftDeletesInstance {
   readonly $forceDelete: boolean
   /**
    * Clears the deletion timestamp of a persisted instance through the normal save hooks.
+   * A trashed row whose `deletedAt` was set to null in memory is saved. Acts on the loaded
+   * state and does not re-check the row; see `SoftDeletesInstance`.
    *
    * @example
    * ```ts
@@ -69,6 +94,8 @@ export interface SoftDeletesInstance {
   restore(): Promise<this>
   /**
    * Clears the deletion timestamp of a persisted instance without running model hooks.
+   * A trashed row whose `deletedAt` was set to null in memory is saved. Acts on the loaded
+   * state and does not re-check the row; see `SoftDeletesInstance`.
    *
    * @example
    * ```ts
@@ -78,6 +105,9 @@ export interface SoftDeletesInstance {
   restoreQuietly(): Promise<this>
   /**
    * Physically deletes the instance.
+   * Rejects with `E_NESTED_FORCE_DELETE`, before any write, when a hook of the same instance's
+   * soft delete calls it before that delete is written (`beforeDelete`, `beforeUpdate` or
+   * `beforeSave`). Call `forceDelete()` instead of `delete()`, or force-delete from `afterDelete`.
    *
    * @example
    * ```ts
@@ -87,6 +117,7 @@ export interface SoftDeletesInstance {
   forceDelete(): Promise<void>
   /**
    * Physically deletes the instance without running model hooks.
+   * Rejects with `E_NESTED_FORCE_DELETE` in the same cases as `forceDelete()`.
    *
    * @example
    * ```ts
@@ -99,6 +130,8 @@ export interface SoftDeletesInstance {
 /**
  * Static members `withSoftDeletes` adds to the model class. `withTrashed()` and `onlyTrashed()` select
  * a read mode; the other three are the model fetch hooks and their bypass, not application API.
+ * Select the mode on the root query or a relation query; a sub-query callback such as `where`,
+ * `whereIn`, `whereExists` or `union` rejects with `E_NESTED_READ_MODE`.
  */
 export interface SoftDeletesStatics {
   readonly [SOFT_DELETES]: true
@@ -147,6 +180,9 @@ export type SoftDeletesConstructor<T extends NormalizeConstructor<typeof BaseMod
       SoftDeletesInstance & {
         /**
          * Marks a persisted instance as deleted through the normal model hooks.
+         * A hook that force-deletes the same instance before the soft-delete write rejects
+         * this call with `E_NESTED_FORCE_DELETE` and nothing is written. Acts on the loaded
+         * state and does not re-check the row; see `SoftDeletesInstance`.
          *
          * @example
          * ```ts
@@ -155,7 +191,8 @@ export type SoftDeletesConstructor<T extends NormalizeConstructor<typeof BaseMod
          */
         delete(): Promise<void>
         /**
-         * Marks a persisted instance as deleted without running model hooks.
+         * Marks a persisted instance as deleted without running model hooks. Acts on the loaded
+         * state and does not re-check the row; see `SoftDeletesInstance`.
          *
          * @example
          * ```ts
