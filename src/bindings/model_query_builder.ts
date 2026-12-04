@@ -88,6 +88,23 @@ function assertSupportedRowWindow(query: ModelQueryBuilderContract<LucidModel>) 
   return singleRow
 }
 
+const REJECTED_COUNT_GROUPINGS = new Set(['join', 'group', 'having', 'union'])
+
+/**
+ * Knex drops joins from an update on PostgreSQL and SQLite, rewrites a PostgreSQL delete join to
+ * `USING` with equality operators, and drops group by and union from every update or delete.
+ * Reject them in count mode so the affected rows never depend on the dialect. Order by has no
+ * row window to change, so it stays allowed.
+ */
+function assertSupportedCountQuery(query: ModelQueryBuilderContract<LucidModel>) {
+  const statements = (query.knexQuery as unknown as { _statements: { grouping: string }[] })
+    ._statements
+  if (statements.some((statement) => REJECTED_COUNT_GROUPINGS.has(statement.grouping))) {
+    throw new E_LIFECYCLE_WRITE_UNSUPPORTED('joins, group by, having or union clauses')
+  }
+  return assertSupportedRowWindow(query)
+}
+
 /**
  * Registers the soft-delete macros and query wrappers on a Lucid model query builder.
  * The package provider calls this during boot. Call it directly for a standalone Lucid setup.
@@ -109,7 +126,7 @@ const macros = {
     const receipt = requireValidReceiptMode(options)
     assertLifecycleWriteSupported(this)
     if (receipt) assertReceiptSupported(this)
-    else assertSupportedRowWindow(this)
+    else assertSupportedCountQuery(this)
     const column = this.model.$getColumn('deletedAt')!.columnName
     const target = receipt ? this.clone() : this
     addScopeFilter(target, 'whereNotNull', qualifyColumnReference(target, { column }))
@@ -122,7 +139,7 @@ const macros = {
     const receipt = requireValidReceiptMode(options)
     assertLifecycleWriteSupported(this)
     if (receipt) assertReceiptSupported(this)
-    else assertSupportedRowWindow(this)
+    else assertSupportedCountQuery(this)
     const column = this.model.$getColumn('deletedAt')!.columnName
     if (getSoftDeletesMode(this) === 'only')
       return receipt ? { count: 0, ids: [], deletedAt: null } : 0
@@ -140,7 +157,7 @@ const macros = {
     const receipt = requireValidReceiptMode(options)
     assertLifecycleWriteSupported(this)
     if (receipt) assertReceiptSupported(this)
-    const clearRelationLimit = !receipt && assertSupportedRowWindow(this)
+    const clearRelationLimit = !receipt && assertSupportedCountQuery(this)
     const column = this.model.$getColumn('deletedAt')!.columnName
     const target = receipt || clearRelationLimit ? this.clone() : this
     if (clearRelationLimit) target.clearLimit()

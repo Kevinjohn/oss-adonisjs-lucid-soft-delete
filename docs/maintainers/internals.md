@@ -117,8 +117,10 @@ Receipt validation also checks Lucid's deferred `groupConstraints` before clonin
 and Lucid's relation-builder clones omit them. Rejecting either constraint prevents a receipt write
 from silently widening its target selection.
 
-Count-mode writes read the same `groupConstraints` and the Knex `_single.limit` and `_single.offset`
-fields. `HasOneQueryBuilder.applyConstraints()` and `BelongsToQueryBuilder.applyConstraints()` add
+Count-mode writes first reject the Knex `join`, `group`, `having` and `union` statement
+groupings, which Knex drops or rewrites per dialect in an update or delete. They then read the
+same `groupConstraints` and the Knex `_single.limit` and `_single.offset` fields.
+`HasOneQueryBuilder.applyConstraints()` and `BelongsToQueryBuilder.applyConstraints()` add
 `limit(1)` for select actions only, so a builder rendered with `toSQL()` before the write carries
 that limit. The guard accepts a limit of exactly `1` on a single-parent belongs-to builder when
 the relation's `localKey` is the related model's primary key and its FROM is the model table.

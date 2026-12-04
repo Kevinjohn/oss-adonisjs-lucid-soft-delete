@@ -15,6 +15,7 @@ import {
   column,
   ModelQueryBuilder,
 } from '@adonisjs/lucid/orm'
+import type { ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import { test } from '@japa/runner'
 import { DateTime, Settings } from 'luxon'
 import { errors, withSoftDeletes } from '../index.ts'
@@ -35,6 +36,17 @@ class LifecycleUser extends compose(BaseModel, withSoftDeletes) {
     this.hooksRun++
   }
 }
+type CountModeWrite = 'softDelete' | 'restore' | 'forceDelete'
+type LifecycleUserQuery = ModelQueryBuilderContract<typeof LifecycleUser>
+const countModeShapes: Record<string, (query: LifecycleUserQuery) => LifecycleUserQuery> = {
+  join: (query) => query.join('posts', 'posts.user_id', 'users.id'),
+  groupBy: (query) => query.groupBy('users.id'),
+  having: (query) => query.having('users.id', '>', 0),
+  union: (query) => query.union((union) => union.from('users').select('id')),
+}
+const countModeShapeCases = Object.keys(countModeShapes).flatMap((shape) =>
+  (['softDelete', 'restore', 'forceDelete'] as const).map((method) => ({ shape, method }))
+)
 test.group('Builder lifecycle', (group) => {
   group.setup(() => extendModelQueryBuilder(ModelQueryBuilder))
   test('softDelete mode matrix, zero one many counts and timestamp stability', async ({
@@ -305,5 +317,53 @@ test.group('Builder lifecycle', (group) => {
     }
     await assert.rejects(() => Book.query().forceDelete())
     assert.lengthOf(await db.from('books'), 1)
+  })
+  test('count-mode {method} rejects {shape} before writing')
+    .with(countModeShapeCases)
+    .run(async ({ assert }, { shape, method }) => {
+      const db = await createDatabase()
+      await createTables(db)
+      const active = await LifecycleUser.create({ username: 'active' })
+      const trashed = await LifecycleUser.create({ username: 'trashed' })
+      await trashed.delete()
+      await db.table('posts').insert({ user_id: active.id, title: 'joined' })
+      const snapshot = async () => ({
+        users: await db.from('users').orderBy('id'),
+        posts: await db.from('posts').orderBy('id'),
+      })
+      const before = await snapshot()
+      const query = countModeShapes[shape](LifecycleUser.query().withTrashed())
+      await assert.rejects(
+        () => (query as unknown as Record<CountModeWrite, () => Promise<number>>)[method](),
+        errors.E_LIFECYCLE_WRITE_UNSUPPORTED,
+        'Bulk lifecycle writes do not support joins, group by, having or union clauses'
+      )
+      assert.deepEqual(await snapshot(), before)
+    })
+  test('count mode still writes through a whereHas sub-query and an order by', async ({
+    assert,
+  }) => {
+    const db = await createDatabase()
+    await createTables(db)
+    const [author, other] = await RelationUser.createMany([
+      { username: 'author' },
+      { username: 'other' },
+    ])
+    await RelationPost.createMany([
+      { userId: author.id, title: 'matching' },
+      { userId: other.id, title: 'other' },
+    ])
+    const matching = () =>
+      RelationUser.query()
+        .whereHas('posts', (posts) => posts.where('title', 'matching'))
+        .orderBy('id')
+    assert.equal(await matching().softDelete(), 1)
+    assert.equal(await matching().restore(), 1)
+    assert.equal(await matching().forceDelete(), 1)
+    const users = await db.from('users')
+    assert.deepEqual(
+      users.map((user) => user.username),
+      ['other']
+    )
   })
 })

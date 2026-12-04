@@ -42,6 +42,8 @@ declare module '@adonisjs/lucid/types/model' {
     onlyTrashed(this: { model: SoftDeletesModel }): this
     /**
      * Restores matching trashed rows without model hooks.
+     * Count mode rejects joins, `groupBy`, `having` and unions with
+     * `E_LIFECYCLE_WRITE_UNSUPPORTED`.
      *
      * @example
      * ```ts
@@ -56,6 +58,8 @@ declare module '@adonisjs/lucid/types/model' {
     ): Promise<number | RestoreReceipt>
     /**
      * Marks matching active rows as deleted without model hooks.
+     * Count mode rejects joins, `groupBy`, `having` and unions with
+     * `E_LIFECYCLE_WRITE_UNSUPPORTED`.
      *
      * @example
      * ```ts
@@ -73,6 +77,8 @@ declare module '@adonisjs/lucid/types/model' {
     ): Promise<number | SoftDeleteReceipt>
     /**
      * Physically deletes matching rows without model hooks.
+     * Count mode rejects joins, `groupBy`, `having` and unions with
+     * `E_LIFECYCLE_WRITE_UNSUPPORTED`.
      *
      * @example
      * ```ts
@@ -113,6 +119,8 @@ declare module '@adonisjs/lucid/orm' {
     onlyTrashed(this: this & { model: SoftDeletesModel }): this
     /**
      * Restores matching trashed rows without model hooks.
+     * Count mode rejects joins, `groupBy`, `having` and unions with
+     * `E_LIFECYCLE_WRITE_UNSUPPORTED`.
      *
      * @example
      * ```ts
@@ -133,6 +141,8 @@ declare module '@adonisjs/lucid/orm' {
     ): Promise<number | RestoreReceipt>
     /**
      * Marks matching active rows as deleted without model hooks.
+     * Count mode rejects joins, `groupBy`, `having` and unions with
+     * `E_LIFECYCLE_WRITE_UNSUPPORTED`.
      *
      * @example
      * ```ts
@@ -153,6 +163,8 @@ declare module '@adonisjs/lucid/orm' {
     ): Promise<number | SoftDeleteReceipt>
     /**
      * Physically deletes matching rows without model hooks.
+     * Count mode rejects joins, `groupBy`, `having` and unions with
+     * `E_LIFECYCLE_WRITE_UNSUPPORTED`.
      *
      * @example
      * ```ts

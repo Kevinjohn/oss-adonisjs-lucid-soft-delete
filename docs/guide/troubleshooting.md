@@ -251,6 +251,28 @@ This marks the selected active related rows as trashed and leaves pivot rows int
 
 Source and tests: [relation lifecycle guard](../../src/bindings/model_query_builder.ts), [builder lifecycle relation tests](../../tests/builder_lifecycle.spec.ts).
 
+## A bulk lifecycle write rejects a join, group by, having or union
+
+**Likely cause:** Builder `softDelete()`, `restore()` and `forceDelete()` without `{ receipt: true }` reject joins, `groupBy()`, `having()` and unions with `E_LIFECYCLE_WRITE_UNSUPPORTED` before any statement. Knex drops a join from an update on PostgreSQL and SQLite, rewrites a PostgreSQL delete join with equality operators, and drops group by and union from every update or delete, so the write would change different rows on each database.
+
+**Check:** Look for `join()`, `leftJoin()`, `joinRaw()`, `groupBy()`, `having()`, `union()` or `unionAll()` on the builder, including clauses added by a shared query helper or a model scope.
+
+**Correction:** Express the filter as a sub-query on the model's own table, for example through a relation with `whereHas()`:
+
+```ts
+// Contextual fragment: Post.restoreRequests is a has-many relation.
+await Post.query()
+  .onlyTrashed()
+  .whereHas('restoreRequests', (requests) => requests.where('approved', true))
+  .restore()
+```
+
+Or select the IDs with the joined read first, then write by those IDs with a plain builder.
+
+**Expected result:** The write changes only the rows the filter selects, on every supported database.
+
+Source and tests: [count-mode query checks](../../src/bindings/model_query_builder.ts), [builder lifecycle tests](../../tests/builder_lifecycle.spec.ts).
+
 ## A receipt call is rejected or throws E_BULK_RECEIPT_DIVERGED
 
 **Likely cause:** Receipt mode requires a caller-owned transaction on every supported dialect. It also rejects unsupported dialects, has-one and belongs-to relation builders, and query shapes with joins, grouping, having, ordering, limits, offsets, unions, aggregates, or a raw/sub-query `from`.

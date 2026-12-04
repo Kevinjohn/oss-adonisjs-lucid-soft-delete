@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+The next release is a 0.x minor (0.9.0): it contains breaking changes for call shapes that already read or wrote the wrong rows.
+
+### Changed
+
+- **Breaking:** builder `softDelete()`, `restore()` and `forceDelete()` without `{ receipt: true }` reject joins, group by, having and union with `E_LIFECYCLE_WRITE_UNSUPPORTED`. PostgreSQL and SQLite dropped the join and wrote every matching row.
+
 ## 0.8.0 - 2026-12-02
 
 ### Fixed

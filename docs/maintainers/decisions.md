@@ -216,3 +216,9 @@ This log records implementation decisions made during and after the delivery of 
 - **Decision:** Export the model mixin as `withSoftDeletes` in the next release and retain the existing public type names. Use the [Unreleased upgrade example](../../CHANGELOG.md#unreleased) to update model imports and composition calls.
 - **Reason:** Match AdonisJS mixin naming while the package is in pre-release. The `v0.4.0` archive still exposes `SoftDeletes`.
 - **Evidence:** `tests/package_exports.spec.ts` checks the built exports. The [installed-consumer fixture](../../examples/app/) compiles and exercises models composed with the renamed mixin.
+
+## 2026-12-04: Count-mode writes reject query shapes Knex rewrites per dialect
+
+- **Decision:** Builder `softDelete()`, `restore()` and `forceDelete()` without `{ receipt: true }` reject joins, group by, having and union with `E_LIFECYCLE_WRITE_UNSUPPORTED('joins, group by, having or union clauses')` on every dialect, before any statement. Order by stays allowed. Receipt mode keeps its own checks and error precedence.
+- **Reason:** Knex 3.3.0 drops joins from an update on PostgreSQL and SQLite but keeps them on MySQL, rewrites a PostgreSQL delete join to `USING` with every join operator forced to `=`, and drops group by and union from every update or delete. A joined `onlyTrashed().restore()` on PostgreSQL restored every trashed row. The package rule is that the affected rows never depend on the dialect, so the shapes reject everywhere, including MySQL joins that ran as written. This is a breaking change for those undocumented call shapes; the next release is a 0.x minor (#351).
+- **Evidence:** `tests/builder_lifecycle.spec.ts` covers each shape with each method, rows unchanged, and a `whereHas()` filter with order by that still writes.
