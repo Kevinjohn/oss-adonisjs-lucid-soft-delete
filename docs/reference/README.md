@@ -338,9 +338,9 @@ export type ForceDeleteReceipt = BulkReceipt
 
 export interface SoftDeleteReceipt extends BulkReceipt {
   /**
-   * The instant the written literal denotes in the Node process zone, truncated to the
-   * dialect's date-time format precision (milliseconds on PostgreSQL, seconds elsewhere).
-   * null when count is 0.
+   * The instant the written literal denotes in luxon's default zone (`Settings.defaultZone`,
+   * the process zone unless the application changes it), truncated to the dialect's date-time
+   * format precision (milliseconds on PostgreSQL, seconds elsewhere). null when count is 0.
    */
   deletedAt: DateTime | null
 }

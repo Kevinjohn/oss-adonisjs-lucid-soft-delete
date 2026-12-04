@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- Describe `SoftDeleteReceipt.deletedAt` as the instant in luxon's default zone
+  (`Settings.defaultZone`), not the Node process zone. The two differ when the application
+  changes luxon's default zone.
+
 ## 0.8.0 - 2026-12-02
 
 ### Fixed
