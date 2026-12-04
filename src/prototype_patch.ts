@@ -42,16 +42,21 @@ function planWrapper<Method extends object>(
 
 /**
  * Register the wrappers and macros together. A failed registration restores each prototype
- * property Lucid's macro API or a wrapper may already have changed.
+ * property Lucid's macro API or a wrapper may already have changed. Wrappers and macros carry a
+ * global marker, so a second package copy leaves the first copy's registration in place.
  */
-export function installQueryBuilderPatch(builder: Builder, macros: Record<string, unknown>): void {
+export function installQueryBuilderPatch(builder: Builder, macros: Record<string, object>): void {
   const prototype = builder.prototype as Record<string, unknown>
   const patches = [
     ...planWrapper(prototype, 'applyQueryFlags', wrapModePropagation),
     ...planWrapper(prototype, 'applyWhere', wrapSubQueryScope),
   ]
   for (const [name, value] of Object.entries(macros)) {
-    if (prototype[name] === value) continue
+    // The first package copy to register keeps its macros, as it keeps its wrappers.
+    if ((prototype[name] as WrappedMethod | undefined)?.[WRAPPED_METHOD] === name) continue
+    if ((value as WrappedMethod)[WRAPPED_METHOD] !== name) {
+      Object.defineProperty(value, WRAPPED_METHOD, { value: name })
+    }
     patches.push({
       kind: 'macro',
       name,

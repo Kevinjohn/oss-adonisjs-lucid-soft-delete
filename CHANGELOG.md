@@ -18,6 +18,11 @@ The next release is a 0.x minor (0.9.0): it contains breaking changes for call s
   version with `E_PACKAGE_VERSION_MISMATCH` instead of running the write in default mode. A
   provider from 0.8.0 or earlier cannot detect a newer model; install one copy.
 
+- Composing a model with `withSoftDeletes` registers the query builder extensions, so relation
+  sub-queries and clones keep the soft-delete filter when the provider is not registered.
+- Keep the first registered copy's query builder macros when a second copy of the package
+  registers, as its wrappers already were.
+
 ## 0.8.0 - 2026-12-02
 
 ### Fixed

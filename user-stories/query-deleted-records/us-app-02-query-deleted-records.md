@@ -3,7 +3,7 @@
 As application code using a `withSoftDeletes` model, I want to query active rows or explicitly include deleted rows so that ordinary reads stay clean while recovery workflows can inspect the recycle bin.
 
 **Status:** Current; source-reviewed behavior, not runtime-tested here.
-**Access:** Application code. The host application owns access policy. To reload an existing model by its primary key, see [refresh an instance](../integration/us-app-13-refresh-instance.md). Builder `withTrashed()`/`onlyTrashed()` and the read filter on relation subqueries require `extendModelQueryBuilder`, installed at provider boot or directly in standalone Lucid. Install it wherever the model is used: without it a cloned query loses its read mode and falls back to active rows, and predicates a later fetch hook adds are not regrouped with the read filter.
+**Access:** Application code. The host application owns access policy. To reload an existing model by its primary key, see [refresh an instance](../integration/us-app-13-refresh-instance.md). Builder `withTrashed()`/`onlyTrashed()` and the read filter on relation subqueries come from `extendModelQueryBuilder`, which composing the model with `withSoftDeletes` calls and the provider calls at boot. A cloned query keeps its read mode, and predicates a later fetch hook adds are regrouped with the read filter, with or without the provider.
 **Entry:** Model queries, model static `withTrashed()` or `onlyTrashed()`, or the matching builder methods.
 **Documentation:** [Read modes](../../docs/reference/README.md#read-modes), [scope-contract.md](../../docs/reference/scope-contract.md).
 **Source:** [withSoftDeletes hooks and read modes](../../src/mixin.ts), [src/scope.ts](../../src/scope.ts).

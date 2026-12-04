@@ -108,7 +108,9 @@ function assertSupportedCountQuery(query: ModelQueryBuilderContract<LucidModel>)
 
 /**
  * Registers the soft-delete macros and query wrappers on a Lucid model query builder.
- * The package provider calls this during boot. Call it directly for a standalone Lucid setup.
+ * `withSoftDeletes()` calls this for Lucid's `ModelQueryBuilder` when a model composes the
+ * mixin, and the package provider calls it during boot. A second call on the same builder
+ * changes nothing. Call it directly for a custom builder class or a standalone Lucid setup.
  *
  * @example
  * ```ts
