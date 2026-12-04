@@ -22,6 +22,10 @@ import type { SoftDeletesConstructor } from './types.ts'
  * Model fetch hooks exclude deleted rows by default. Register the provider for the
  * builder macros and prototype wrappers. Applications own authorisation and transactions.
  *
+ * The mixin adds the `deletedAt` date-time column. A `deletedAt` date-time column declared
+ * on the composed class is kept with all its options. Any other inherited `deletedAt` column
+ * becomes a date-time column that keeps its `columnName` and `serializeAs`.
+ *
  * @example
  * ```ts
  * import { withSoftDeletes } from '@kevinjohn/adonisjs-lucid-soft-delete'
@@ -88,9 +92,8 @@ export function withSoftDeletes<T extends NormalizeConstructor<typeof BaseModel>
     }
 
     /**
-     * Soft deleted property
+     * Soft deleted property. Its column is applied after the class body.
      */
-    @column.dateTime()
     declare deletedAt?: DateTime | null
 
     /**
@@ -154,6 +157,15 @@ export function withSoftDeletes<T extends NormalizeConstructor<typeof BaseModel>
     async forceDeleteQuietly(): Promise<void> {
       return forceDeleteModel(this, () => this.deleteQuietly())
     }
+  }
+
+  const inherited = ModelWithSoftDeletes.$getColumn('deletedAt')
+  if (inherited?.meta?.type !== 'datetime') {
+    const options = inherited && {
+      columnName: inherited.columnName,
+      serializeAs: inherited.serializeAs,
+    }
+    column.dateTime(options)(ModelWithSoftDeletes.prototype, 'deletedAt')
   }
   return ModelWithSoftDeletes as unknown as SoftDeletesConstructor<T>
 }

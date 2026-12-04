@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- **Behaviour change:** a `deletedAt` date-time column declared on the composed superclass keeps
+  its options (for example `serializeAs: null`); the mixin used to replace them. An inherited
+  plain `@column()` declaration becomes a date-time column that keeps its `columnName` and
+  `serializeAs`.
+
 ## 0.8.0 - 2026-12-02
 
 ### Fixed
