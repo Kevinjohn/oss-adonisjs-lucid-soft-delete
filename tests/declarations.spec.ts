@@ -95,6 +95,12 @@ test.group('Emitted declarations', () => {
         'E_BULK_RECEIPT_DIVERGED',
         'Bulk lifecycle write changed 1 rows but 2 were selected; roll back the transaction',
       ],
+      [
+        new namespace.E_PACKAGE_VERSION_MISMATCH('Post'),
+        namespace.PackageVersionMismatchException,
+        'E_PACKAGE_VERSION_MISMATCH',
+        'Post and the query builder extensions come from different versions of @kevinjohn/adonisjs-lucid-soft-delete',
+      ],
     ] as const
 
     for (const [exception, constructor, code, message] of cases) {

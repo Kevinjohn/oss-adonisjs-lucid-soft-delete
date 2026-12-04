@@ -11,7 +11,7 @@ import {
   executeWithReceipt,
 } from '../receipts.ts'
 import { E_LIFECYCLE_WRITE_UNSUPPORTED, E_MODEL_SOFT_DELETE } from '../errors.ts'
-import { hasSoftDeletes } from '../guard.ts'
+import { assertSameProtocol, hasSoftDeletes } from '../guard.ts'
 import type { BulkReceiptOptions, SoftDeletesModel } from '../types.ts'
 import { getSoftDeletesMode, setSoftDeletesMode } from '../mode.ts'
 import { installQueryBuilderPatch } from '../prototype_patch.ts'
@@ -19,12 +19,13 @@ import { qualifyColumnReference } from '../table_reference.ts'
 import { addScopeFilter, groupCallerPredicates, hasRequiredEquality } from '../where_stack.ts'
 
 /**
- * Raises exception when model not with soft delete
+ * Raises exception when model not with soft delete, or when another package version composed it
  */
 function assertSoftDeleteModel(model: LucidModel) {
   if (!hasSoftDeletes(model)) {
     throw new E_MODEL_SOFT_DELETE(model.name)
   }
+  assertSameProtocol(model)
 }
 
 /**

@@ -16,6 +16,7 @@ export {
   E_MODEL_NOT_PERSISTED,
   E_MODEL_UNKNOWN_DELETION_STATE,
   E_NESTED_READ_MODE,
+  E_PACKAGE_VERSION_MISMATCH,
 } from './src/errors.ts'
 export type {
   BulkReceipt,

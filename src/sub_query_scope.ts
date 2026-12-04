@@ -8,7 +8,7 @@
  */
 
 import type { LucidModel, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
-import { hasSoftDeletes } from './guard.ts'
+import { assertSameProtocol, hasSoftDeletes } from './guard.ts'
 import { applySubQueryScope, reapplyScopeFilter } from './scope.ts'
 
 type SubQueryLike = ModelQueryBuilderContract<LucidModel> & {
@@ -26,14 +26,15 @@ type ApplyWhere = (this: SubQueryLike) => void
  * `prepare()` has added the relation constraint. Wrapping that method on the model query
  * builder prototype catches every relation type without reaching Lucid's unexported sub-query
  * classes. For other non-child builders, reapply an existing hook-installed filter after
- * later hooks have appended predicates.
+ * later hooks have appended predicates. Both paths first reject a model composed by another
+ * package version.
  */
 export function wrapSubQueryScope(original: ApplyWhere): ApplyWhere {
   return function (this: SubQueryLike) {
-    if (this.isRelatedSubQuery === true && !this.isChildQuery && hasSoftDeletes(this.model)) {
-      applySubQueryScope(this)
-    } else if (!this.isChildQuery && hasSoftDeletes(this.model)) {
-      reapplyScopeFilter(this)
+    if (!this.isChildQuery && hasSoftDeletes(this.model)) {
+      assertSameProtocol(this.model)
+      if (this.isRelatedSubQuery === true) applySubQueryScope(this)
+      else reapplyScopeFilter(this)
     }
     original.call(this)
   }

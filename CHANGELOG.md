@@ -12,6 +12,12 @@ The next release is a 0.x minor (0.9.0): it contains breaking changes for call s
   delete active rows.
 - **Breaking:** builder `softDelete()`, `restore()` and `forceDelete()` without `{ receipt: true }` reject joins, group by, having and union with `E_LIFECYCLE_WRITE_UNSUPPORTED`. PostgreSQL and SQLite dropped the join and wrote every matching row.
 
+### Fixed
+
+- This version's provider and `extendModelQueryBuilder` reject a model composed by another package
+  version with `E_PACKAGE_VERSION_MISMATCH` instead of running the write in default mode. A
+  provider from 0.8.0 or earlier cannot detect a newer model; install one copy.
+
 ## 0.8.0 - 2026-12-02
 
 ### Fixed

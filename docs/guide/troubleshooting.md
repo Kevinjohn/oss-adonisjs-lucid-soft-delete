@@ -36,6 +36,18 @@ Then restart the application so its provider boot sequence runs again. `withTras
 
 Source and tests: [provider](../../providers/lucid_soft_delete_provider.ts), [model builder bindings](../../src/bindings/model_query_builder.ts), [model API tests](../../tests/model.spec.ts), [builder macro check tests](../../tests/builder_macro_check.spec.ts).
 
+## A query rejects with `E_PACKAGE_VERSION_MISMATCH`
+
+**Likely cause:** Two versions of the package are installed. A model composed with `withSoftDeletes` from one version is queried through the provider or `extendModelQueryBuilder` from another, for example when a workspace package that exports models pins a different version. The versions keep read modes and scope state in different shapes, so a write could otherwise run without the selected mode and delete active rows. This version's provider and `extendModelQueryBuilder` reject a model from another version. A provider from 0.8.0 or earlier has no check: it cannot detect a model from a newer version, and its writes can still use the wrong mode. Only one installed copy per Lucid instance is supported.
+
+**Check:** List the installed copies, for example with `pnpm why @kevinjohn/adonisjs-lucid-soft-delete`. The error message names the model. Reads, `withTrashed()`, `onlyTrashed()`, builder lifecycle macros, relation sub-queries, and instance updates and deletes on that model reject before any SQL is sent.
+
+**Correction:** Install one version of the package for the application and every package that exports soft-delete models, then reinstall dependencies and restart the application.
+
+**Expected result:** A single installed copy composes the models and registers the builder macros, and queries run normally.
+
+Source and tests: [version check](../../src/guard.ts), [version handshake tests](../../tests/guard.spec.ts).
+
 ## Queries fail because `deleted_at` is missing or uses the wrong column
 
 **Likely cause:** The table has no nullable timestamp column, or the model's `deletedAt` property maps to a different database column than the migration created. By default the mixin maps `deletedAt` to `deleted_at`.
