@@ -481,7 +481,7 @@ test.group('Read scope', (group) => {
     )
   })
 
-  test('rejects a read mode selected inside a where callback', async ({ assert }) => {
+  test('rejects a read mode selected inside a sub-query callback', async ({ assert }) => {
     const db = await createDatabase()
     await createTables(db)
     await createUser('active')
@@ -491,6 +491,9 @@ test.group('Read scope', (group) => {
       () => User.query().where((query) => query.onlyTrashed()),
       () => User.query().where((query) => query.withTrashed()),
       () => User.query().where((query) => User.disableIgnore(query)),
+      () => User.query().whereIn('id', (query) => query.onlyTrashed().select('id')),
+      () => User.query().whereExists((query) => query.withTrashed().select('id')),
+      () => User.query().union((query) => query.onlyTrashed().select('*')),
     ]
     for (const run of shapes) {
       const error = await run().then(

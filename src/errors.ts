@@ -62,7 +62,7 @@ export class NestedReadModeException extends Exception {
   static code = 'E_NESTED_READ_MODE'
   static status = 500
   static message =
-    'Select withTrashed(), onlyTrashed() or disableIgnore() on the root query or a relation query, not inside a where callback'
+    'Select withTrashed(), onlyTrashed() or disableIgnore() on the root query or a relation query, not inside a sub-query callback such as where, whereIn, whereExists or union'
 
   constructor() {
     super()

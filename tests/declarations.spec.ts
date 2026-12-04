@@ -75,7 +75,7 @@ test.group('Emitted declarations', () => {
         new namespace.E_NESTED_READ_MODE(),
         namespace.NestedReadModeException,
         'E_NESTED_READ_MODE',
-        'Select withTrashed(), onlyTrashed() or disableIgnore() on the root query or a relation query, not inside a where callback',
+        'Select withTrashed(), onlyTrashed() or disableIgnore() on the root query or a relation query, not inside a sub-query callback such as where, whereIn, whereExists or union',
       ],
       [
         new namespace.E_BULK_RECEIPT_REQUIRES_TRANSACTION(),
