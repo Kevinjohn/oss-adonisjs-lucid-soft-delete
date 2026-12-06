@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-The next release is a 0.x minor (0.9.0): it contains breaking changes for call shapes that already read or wrote the wrong rows.
+## 0.9.0 - 2026-12-06
+
+This 0.x minor contains breaking changes for call shapes that already read or wrote the wrong rows.
 
 ### Changed
 
