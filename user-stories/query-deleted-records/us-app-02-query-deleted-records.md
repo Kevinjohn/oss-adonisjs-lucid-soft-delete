@@ -17,6 +17,7 @@ As application code using a `withSoftDeletes` model, I want to query active rows
 - Relation counts, aggregates and existence queries (`withCount`, `withAggregate`, `has`, `whereHas` and variants) automatically apply, once the builder extension is installed, the related model’s read filter even without fetch hooks. Each related model query uses its own mode; callers set `withTrashed()` or `onlyTrashed()` in that relation callback when needed.
 - Fetch paths that bypass model hooks, including fresh `pojo()` builders, raw queries and manually joined tables, need explicit predicates; a reused `pojo()` builder can retain an installed read filter. The read filter does not cover arbitrary joined or subquery tables.
 - Reads installing a deleted-row predicate require a mapped `deletedAt` column or reject with `E_MODEL_SOFT_DELETE`; `withTrashed()` bypasses that mapping check.
+- `withTrashed()`, `onlyTrashed()` or `disableIgnore()` called on the child builder Lucid supplies to a sub-query callback (`where`, `whereIn`, `whereExists`, `union` and similar) rejects with `E_NESTED_READ_MODE`. Select the mode on the root or relation query instead; the nested builder has no parent mode state, so the requested mode would otherwise be ignored.
 
 ## User flow
 
@@ -26,6 +27,7 @@ flowchart TD
     B -->|Default| C["See matching active rows"]
     B -->|withTrashed| D["See matching active and deleted rows"]
     B -->|onlyTrashed| E["See matching deleted rows"]
+    B -->|Mode selected inside a sub-query callback| I["Receive E_NESTED_READ_MODE; select the mode on the root or relation query"]
     F["Choose a related read or aggregate"] --> G["Choose its independent mode"] --> H["See related results in that mode"]
 ```
 
@@ -35,7 +37,9 @@ Scope: Lucid model fetch hooks and the relation subquery read filter through que
 
 ```mermaid
 flowchart TD
-    S["Model static builds query or registered builder method sets its mode"] --> A["Fetch model query with chosen mode"]
+    S["Build model query or call a read-mode setter"] --> N{"Is this a Lucid child query?"}
+    N -->|Yes| X["Throw E_NESTED_READ_MODE before setting mode"]
+    N -->|No| A["Record mode and fetch model query"]
     A --> B["beforeFind or beforeFetch invokes ignoreDeleted"] --> C["applyScope"]
     D["Paginate"] --> E["ignoreDeletedPaginate inherits page mode unless count has an explicit mode, then calls ignoreDeleted"] --> C
     F["Related aggregate or existence subquery"] --> R{"Non-child relation subquery for a marked model?"}

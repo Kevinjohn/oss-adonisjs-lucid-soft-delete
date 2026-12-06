@@ -13,7 +13,7 @@ As application code, I want to restore matching rows in bulk so that matching de
 
 - The caller selects rows with ordinary Lucid predicates and optionally supplies `{ receipt: true }`; omitted/false returns a count. Unknown option keys or a non-boolean receipt flag reject.
 - The macro restricts to non-null deletion timestamps and clears them. Active rows are unaffected; uniqueness conflicts propagate for the host to resolve.
-- The model must use `withSoftDeletes` and have a mapped `deletedAt` column. Many-to-many and has-many-through relation builders reject before writing; query the related model by selected IDs instead.
+- The model must use `withSoftDeletes` and have a mapped `deletedAt` column. Many-to-many and has-many-through relation builders, and unsupported count-mode query shapes, reject before writing with `E_LIFECYCLE_WRITE_UNSUPPORTED`; query the related model by selected IDs or use supported predicates instead. Receipt-only unsupported shapes use `E_BULK_RECEIPT_UNSUPPORTED`.
 - Application authorization, tenant predicates and cascade policy are host-owned. Builder writes do not hydrate instances, run model hooks, update `updatedAt` or invoke custom column `prepare` functions.
 - Default output is an affected-row count. `{ receipt: true }` instead returns changed primary-key `ids` and `count`; it requires an explicit caller-owned transaction on a supported dialect, a supported query shape and no row window. See [receipt execution and rollback](../integration/us-app-09-receipts.md#acceptance-criteria) for database-specific behavior and divergence.
 - Without receipts, joins, `groupBy`, `having`, unions, `limit`, `offset` and relation `groupLimit` are refused; the narrow exception is a limit of one on a single-parent belongs-to query targeting the related primary key on its own unqualified table. If Lucid already applied the relation constraints, the required key equality must still hold. A has-one limit or a widened previewed belongs-to query is refused. Database errors propagate. The caller owns commit or rollback.
@@ -25,7 +25,7 @@ As application code, I want to restore matching rows in bulk so that matching de
 flowchart TD
     A["Application selects rows and applies its access policy"] --> B["Call restore with optional receipt"]
     B --> C{"Supported model, query shape and transaction if receipt requested?"}
-    C -->|No| D["Receive specific validation error before writing"]
+    C -->|No| D["Receive E_LIFECYCLE_WRITE_UNSUPPORTED for relation/count shapes, or the applicable validation error before writing"]
     C -->|Yes| E["Apply restore matching rows in bulk"]
     E --> F{"Database write succeeds?"}
     F -->|No| G["Receive failure; roll back any caller transaction"]
@@ -38,13 +38,17 @@ Scope: provider-installed builder macro through Lucid execution; route authoriza
 
 ```mermaid
 flowchart TD
-    A["Call restore macro"] --> B["Validate options and model; reject unsupported relations"] --> C{"Receipt requested?"}
-    C -->|Yes| D["assertReceiptSupported"] --> F["Add qualified not-null predicate"]
-    C -->|No| E["assertSupportedCountQuery"] --> F
-    B -->|Invalid| X["Throw before mutation"]
-    D -->|Invalid| X
-    E -->|Invalid| X
-    F --> I{"Receipt requested?"}
+    A["Call restore macro"] --> B["Validate options, model and relation"]
+    B -->|Unsupported relation| U["Throw E_LIFECYCLE_WRITE_UNSUPPORTED"]
+    B -->|Invalid model or options| X["Throw before mutation"]
+    B -->|Supported| C{"Receipt requested?"}
+    C -->|Yes| D["assertReceiptSupported"] --> F{"Receipt shape supported?"}
+    F -->|No| T["Throw receipt-specific error before mutation"]
+    F -->|Yes| G["Add qualified not-null predicate"]
+    C -->|No| E["assertSupportedCountQuery"] --> W{"Count query shape supported?"}
+    W -->|No| U
+    W -->|Yes| G
+    G --> I{"Receipt requested?"}
     I -->|No| J["Update timestamp to null and countAffectedRows"]
     I -->|Yes| K["executeWithReceipt updates with dialect-specific path"] --> L["Return count and ids"]
     J -->|Success| Z["Return affected count"]
