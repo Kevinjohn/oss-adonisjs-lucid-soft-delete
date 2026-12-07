@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.9.2 - 2026-12-07
+
+### Changed
+
+- Lower the package's Luxon peer floor to `^3.0.0`, matching the APIs it uses. Lucid 22 still
+  requires `^3.4.4` in a compatible host.
+- Align the `tsdown` and `@poppinss/ts-exec` development dependency ranges with the suite.
+
 ## 0.9.1 - 2026-12-07
 
 - Development only: test scripts set their environment variables with a plain shell prefix, and the

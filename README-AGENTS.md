@@ -8,12 +8,12 @@ Requires Node.js 24+, AdonisJS 7 and Lucid 22; supported test databases are SQLi
 
 ## Requirements
 
-Use peer dependencies `@adonisjs/core` 7, `@adonisjs/lucid` 22 and `luxon` `^3.4.4`. The optional TypeScript peer range is `^5.9.3 || ^6.0.3`. Compose `withSoftDeletes` with `BaseModel`, map nullable `deletedAt` to `deleted_at`, and register the package provider; composing the mixin also registers the query builder macros.
+Use peer dependencies `@adonisjs/core` 7, `@adonisjs/lucid` 22 and `luxon` `^3.0.0`. Lucid 22 requires Luxon `^3.4.4` in a compatible host. The optional TypeScript peer range is `^5.9.3 || ^6.0.3`. Compose `withSoftDeletes` with `BaseModel`, map nullable `deletedAt` to `deleted_at`, and register the package provider; composing the mixin also registers the query builder macros.
 
 ## Install
 
 ```sh
-pnpm add https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/download/v0.9.1/kevinjohn-adonisjs-lucid-soft-delete-0.9.1.tgz luxon
+pnpm add https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/download/v0.9.2/kevinjohn-adonisjs-lucid-soft-delete-0.9.2.tgz luxon
 node ace configure @kevinjohn/adonisjs-lucid-soft-delete
 ```
 
