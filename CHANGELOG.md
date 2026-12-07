@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.9.1 - 2026-12-07
+
+- Development only: test scripts set their environment variables with a plain shell prefix, and the
+  `cross-env` dev dependency is removed. The published package is unchanged.
+
 ## 0.9.0 - 2026-12-06
 
 This 0.x minor contains breaking changes for call shapes that already read or wrote the wrong rows.
