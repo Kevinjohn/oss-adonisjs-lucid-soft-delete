@@ -35,8 +35,9 @@ lifecycle methods for bulk changes.
 
 ## Install
 
-Requires Node.js 24+, AdonisJS 7, Lucid 22 and Luxon `^3.4.4`. The optional TypeScript peer
-range is `^5.9.3 || ^6.0.3`. Install `@types/luxon` when using TypeScript
+Requires Node.js 24+, AdonisJS 7, Lucid 22 and Luxon 3.x. This package's Luxon peer is `^3.0.0`;
+Lucid 22 requires `^3.4.4` in a compatible host. The optional TypeScript peer range is
+`^5.9.3 || ^6.0.3`. Install `@types/luxon` when using TypeScript
 ([0.9.1 release notes](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/tag/v0.9.1)):
 
 ```sh
