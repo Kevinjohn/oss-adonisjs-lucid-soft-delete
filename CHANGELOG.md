@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.2 - 2026-12-07
+
 ### Changed
 
 - Lower the package's Luxon peer floor to `^3.0.0`, matching the APIs it uses; Lucid 22 still

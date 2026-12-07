@@ -213,7 +213,7 @@ This log records implementation decisions made during and after the delivery of 
 
 ## 2026-11-25: Use `withSoftDeletes` for the model mixin
 
-- **Decision:** Export the model mixin as `withSoftDeletes` in the next release and retain the existing public type names. Use the [Unreleased upgrade example](../../CHANGELOG.md#unreleased) to update model imports and composition calls.
+- **Decision:** Export the model mixin as `withSoftDeletes` in the next release and retain the existing public type names. Use the [0.5.0 migration note](../../CHANGELOG.md#050---2026-11-30) to update model imports and composition calls.
 - **Reason:** Match AdonisJS mixin naming while the package is in pre-release. The `v0.4.0` archive still exposes `SoftDeletes`.
 - **Evidence:** `tests/package_exports.spec.ts` checks the built exports. The [installed-consumer fixture](../../examples/app/) compiles and exercises models composed with the renamed mixin.
 
