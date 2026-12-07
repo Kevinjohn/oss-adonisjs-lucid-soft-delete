@@ -46,7 +46,7 @@ Receipts describe an uncommitted mutation and are not an audit log.
 
 ## withSoftDeletes composition
 
-Use Node.js 24 or newer, AdonisJS core 7, Lucid 22, Luxon 3.x, and (for TypeScript applications) a supported compiler in `^5.9.3 || ^6.0.3`. This package's Luxon peer is `^3.0.0`; Lucid 22 requires `^3.4.4` in a compatible host. Install the provider through the configure command or register it in `adonisrc.ts`. Create a nullable timestamp column for every table whose model uses the mixin. See the [README](../../README.md#install) for installation and migration setup, or the [tutorial](../guide/getting-started.md) for a complete project example.
+Use Node.js 24 or newer, AdonisJS core 7, Lucid 22, Luxon 3.x, and (for TypeScript applications) a supported compiler in `^5.9.3 || ^6.0.3`. This package's Luxon peer is `^3.0.0`. Lucid 22 requires `^3.4.4` in a compatible host. Install the provider through the configure command or register it in `adonisrc.ts`. Create a nullable timestamp column for every table whose model uses the mixin. See the [README](../../README.md#install) for installation and migration setup, or the [tutorial](../guide/getting-started.md) for a complete project example.
 
 Compose `withSoftDeletes` with `BaseModel`:
 

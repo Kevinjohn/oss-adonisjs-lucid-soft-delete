@@ -6,7 +6,7 @@
 
 ### Changed
 
-- Lower the package's Luxon peer floor to `^3.0.0`, matching the APIs it uses; Lucid 22 still
+- Lower the package's Luxon peer floor to `^3.0.0`, matching the APIs it uses. Lucid 22 still
   requires `^3.4.4` in a compatible host.
 - Align the `tsdown` and `@poppinss/ts-exec` development dependency ranges with the suite.
 
