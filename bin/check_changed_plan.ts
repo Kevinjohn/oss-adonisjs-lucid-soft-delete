@@ -48,6 +48,7 @@ const SPEC_BY_INPUT: [RegExp, string[]][] = [
   [/^bin\/pg\.sh$/, ['tests/tooling/pg_lock.spec.ts']],
   [/^bin\/check_profiles\.ts$/, ['tests/tooling/check_profiles.spec.ts']],
   [/^bin\/helpers\/consumer\/fixture\.ts$/, ['tests/tooling/consumer_fixture.spec.ts']],
+  [/^bin\/helpers\/consumer\/arguments\.ts$/, ['tests/tooling/consumer_arguments.spec.ts']],
   [/^\.github\/workflows\/(checks|compat|docs)\.yml$/, ['tests/tooling/check_profiles.spec.ts']],
   [/^\.github\/workflows\/docs\.yml$/, ['tests/docs_workflow.spec.ts']],
 ]

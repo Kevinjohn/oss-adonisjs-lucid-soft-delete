@@ -11,6 +11,7 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { type Database, parseConsumerArguments } from './arguments.ts'
 
 export const packageName = '@kevinjohn/adonisjs-lucid-soft-delete'
 export const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -20,25 +21,8 @@ if (Number(process.versions.node.split('.')[0]) !== 24) {
   throw new Error(`The installed-consumer gate requires Node 24; found ${process.versions.node}`)
 }
 
-export type Profile = 'floor' | 'latest'
-export type Database = 'sqlite' | 'pg'
-
-const usage =
-  'Usage: node bin/test_consumer.ts [--profile=floor|latest|all] [--database=sqlite|pg|all]'
-const options = new Map<string, string>()
-for (const argument of process.argv.slice(2)) {
-  const match = argument.match(/^--(profile|database)=(.+)$/)
-  if (!match || options.has(match[1])) throw new Error(usage)
-  options.set(match[1], match[2])
-}
-const profile = options.get('profile') ?? 'all'
-const database = options.get('database') ?? 'all'
-if (!['floor', 'latest', 'all'].includes(profile) || !['sqlite', 'pg', 'all'].includes(database)) {
-  throw new Error(usage)
-}
-
-export const profiles: Profile[] = profile === 'all' ? ['floor', 'latest'] : [profile as Profile]
-export const databases: Database[] = database === 'all' ? ['sqlite', 'pg'] : [database as Database]
+export type { Database, Profile } from './arguments.ts'
+export const { profiles, databases } = parseConsumerArguments(process.argv.slice(2))
 /** CI and Docker runs supply their own PostgreSQL; otherwise `bin/pg.sh` manages one. */
 export const externalPostgres = process.env.CONSUMER_PG_EXTERNAL === '1'
 
