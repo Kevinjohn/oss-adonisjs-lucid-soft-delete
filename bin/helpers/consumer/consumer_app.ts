@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict'
 import { readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { join, sep } from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
 import { copyFixture } from './fixture.ts'
 import { runCommand } from './harness.ts'
 import { verifyAppPostgresSchema, verifyPostgresMigration, withPostgresSchema } from './postgres.ts'
@@ -175,7 +176,7 @@ function runAceCommand(
   command: string,
   ...arguments_: string[]
 ) {
-  runCommand({
+  return runCommand({
     command: process.execPath,
     args: ['ace', command, ...arguments_],
     cwd: appRoot,
@@ -204,9 +205,11 @@ async function configureTwice(appRoot: string, environment: NodeJS.ProcessEnv) {
  */
 async function dropDatabaseAssertions(appRoot: string) {
   const testsRoot = join(appRoot, 'tests')
-  for (const file of await readdir(testsRoot)) {
-    const contents = await readFile(join(testsRoot, file), 'utf8')
-    if (contents.includes('db: dbAssert')) await rm(join(testsRoot, file))
+  for (const entry of await readdir(testsRoot, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue
+    const file = join(entry.parentPath, entry.name)
+    const contents = await readFile(file, 'utf8')
+    if (contents.includes('db: dbAssert')) await rm(file)
   }
   const bootstrapPath = join(testsRoot, 'bootstrap.ts')
   const bootstrap = await readFile(bootstrapPath, 'utf8')
@@ -236,9 +239,22 @@ async function verifyConfiguredProviderResolves(appRoot: string, environment: No
   })
 }
 
+/** The fixture ships a generated schema; each database must write its own copy. */
 async function verifyGeneratedSchema(appRoot: string) {
   const schema = await readFile(join(appRoot, 'database/schema.ts'), 'utf8')
-  assert.match(schema, /\bdeletedAt\b/, 'Generated schema must include deletedAt')
+  const userSchema = schema.split('export class ').find((part) => part.startsWith('UserSchema '))
+  assert.match(
+    userSchema ?? '',
+    /\bdeclare deletedAt\b/,
+    'Generated UserSchema must have deletedAt'
+  )
+}
+
+/** Japa exits 0 when no test matches, so require a nonzero passed count. */
+function runTests(appRoot: string, environment: NodeJS.ProcessEnv) {
+  const output = stripVTControlCharacters(runAceCommand(appRoot, environment, 'test'))
+  const passed = Number(output.match(/Tests\s+(\d+) passed/)?.[1] ?? 0)
+  assert.ok(passed > 0, 'The example app ran no tests')
 }
 
 /** Migrate one database and run the app's soft-delete tests against it. */
@@ -247,11 +263,14 @@ async function verifyDatabase(appRoot: string, selected: Database) {
     readConsumerEnvironment(appRoot, selected),
     async (environment, schema, client) => {
       if (schema) await verifyAppPostgresSchema(appRoot, environment, schema)
+      await rm(join(appRoot, 'database/schema.ts'), { force: true })
       runAceCommand(appRoot, environment, 'schema:generate')
       runAceCommand(appRoot, environment, 'migration:run')
       if (schema && client) await verifyPostgresMigration(client, schema)
       await verifyGeneratedSchema(appRoot)
-      runAceCommand(appRoot, environment, 'test')
+      // Compile against this database's generated schema before the next one replaces it.
+      typecheckPublicApi(appRoot, environment)
+      runTests(appRoot, environment)
     }
   )
 }
@@ -269,7 +288,6 @@ export async function runConsumerApp(archive: string, profile: Profile) {
   await configureTwice(appRoot, environment)
   await verifyConfiguredProviderResolves(appRoot, environment)
   for (const selected of databases) await verifyDatabase(appRoot, selected)
-  typecheckPublicApi(appRoot, environment)
   runAceCommand(appRoot, environment, 'build')
   return { appRoot, ...installed }
 }
