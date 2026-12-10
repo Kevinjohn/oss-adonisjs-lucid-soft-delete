@@ -25,7 +25,8 @@ compiles named public mixin, provider, binding, receipt and augmentation imports
 5.9.3 and 6.0.3, then runs the host's build. On each database it migrates and runs the host's
 soft-delete tests. The floor profile leaves out the specs that use Lucid's `dbAssertions` plugin,
 which ships from Lucid 22.4.0, above the 22.0.0 peer floor. PostgreSQL uses the `bin/pg.sh`
-cluster unless `CONSUMER_PG_EXTERNAL=1` and the `DB_*` variables name another server. The runtime library does not require Assembler.
+cluster, which the run must start itself, unless `CONSUMER_PG_EXTERNAL=1` and the `DB_*` variables
+name another PostgreSQL 16 server. The runtime library does not require Assembler.
 
 ## Documentation links and release history
 
