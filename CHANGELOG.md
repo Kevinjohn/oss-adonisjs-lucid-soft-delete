@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Development only: `pnpm test:consumer` takes `--profile=floor|latest|all` and
+  `--database=sqlite|pg|all`, replacing `--compatibility`, and runs the packed package's
+  soft-delete tests on SQLite and PostgreSQL 16 at the peer floor and latest peers. The published
+  package is unchanged.
+
 ## 0.9.2 - 2026-12-07
 
 ### Changed

@@ -156,10 +156,10 @@ rolled-back cases.
 
 ## Installed lifecycle evidence
 
-From the repository root, run `pnpm test:consumer` and
-`pnpm test:consumer --compatibility=minimum` with Node 24 and pnpm 11. Both commands pack the
-package, install it into a clean fixture app, migrate, typecheck, build, and run the consumer
-suite, including `examples/app/tests/lifecycle.spec.ts`.
+From the repository root, run `pnpm test:consumer` with Node 24 and pnpm 11. It packs the
+package, installs it into a clean fixture app with the lowest and the latest supported peers,
+migrates SQLite and PostgreSQL 16, typechecks, builds, and runs the consumer suite. The latest-peer
+run includes `examples/app/tests/lifecycle.spec.ts`.
 
 - The package owns deletion timestamps, lifecycle methods, soft-delete read filters, and use of the supplied client.
 - The application owns tenant predicates, authorization, archive state, bookkeeping, and transaction boundaries.

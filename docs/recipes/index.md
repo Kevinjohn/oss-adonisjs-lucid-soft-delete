@@ -980,8 +980,8 @@ the callback and committing would defeat this atomicity guarantee.
 The installed-consumer
 [`group_recovery.spec.ts`](../../examples/app/tests/group_recovery.spec.ts) imports these exact
 operations and compares persisted row, group and association state across success, stale cleanup
-and rollback. Run `pnpm docs:check`, `pnpm test:consumer` and
-`pnpm test:consumer --compatibility=minimum` from the repository root with Node 24 and pnpm 11.
+and rollback. Run `pnpm docs:check` and `pnpm test:consumer --profile=latest` from the repository
+root with Node 24 and pnpm 11.
 This recipe composes the package's lifecycle APIs; use `{ receipt: true }` when a batch must record the exact rows it changed.
 
 ## Choose a unique index that allows reuse

@@ -20,27 +20,31 @@ if (Number(process.versions.node.split('.')[0]) !== 24) {
   throw new Error(`The installed-consumer gate requires Node 24; found ${process.versions.node}`)
 }
 
-const cliArguments = process.argv.slice(2)
-const compatibilityArguments = cliArguments.filter((argument) =>
-  argument.startsWith('--compatibility=')
-)
-if (compatibilityArguments.length > 1 || cliArguments.length !== compatibilityArguments.length) {
-  throw new Error('Usage: node bin/test_consumer.ts [--compatibility=latest|minimum]')
+export type Profile = 'floor' | 'latest'
+export type Database = 'sqlite' | 'pg'
+
+const usage =
+  'Usage: node bin/test_consumer.ts [--profile=floor|latest|all] [--database=sqlite|pg|all]'
+const options = new Map<string, string>()
+for (const argument of process.argv.slice(2)) {
+  const match = argument.match(/^--(profile|database)=(.+)$/)
+  if (!match || options.has(match[1])) throw new Error(usage)
+  options.set(match[1], match[2])
+}
+const profile = options.get('profile') ?? 'all'
+const database = options.get('database') ?? 'all'
+if (!['floor', 'latest', 'all'].includes(profile) || !['sqlite', 'pg', 'all'].includes(database)) {
+  throw new Error(usage)
 }
 
-export const compatibility = compatibilityArguments[0]?.split('=')[1] ?? 'latest'
-if (compatibility !== 'latest' && compatibility !== 'minimum') {
-  throw new Error(`Unsupported compatibility mode: ${compatibility}`)
-}
-
-export const database = process.env.DB_CLIENT === 'pg' ? 'pg' : 'better-sqlite3'
-if (process.env.DB_CLIENT && !['pg', 'better-sqlite3'].includes(process.env.DB_CLIENT)) {
-  throw new Error(`Unsupported DB_CLIENT for the installed-consumer gate: ${process.env.DB_CLIENT}`)
-}
+export const profiles: Profile[] = profile === 'all' ? ['floor', 'latest'] : [profile as Profile]
+export const databases: Database[] = database === 'all' ? ['sqlite', 'pg'] : [database as Database]
+/** CI and Docker runs supply their own PostgreSQL; otherwise `bin/pg.sh` manages one. */
+export const externalPostgres = process.env.CONSUMER_PG_EXTERNAL === '1'
 
 export const tempRoot = await mkdtemp(join(tmpdir(), 'adonisjs-lucid-soft-delete-consumer-'))
 
-export function readConsumerEnvironment(appRoot: string) {
+export function readConsumerEnvironment(appRoot: string, selected: Database) {
   const environment: NodeJS.ProcessEnv = {
     ...process.env,
     CI: 'true',
@@ -50,10 +54,22 @@ export function readConsumerEnvironment(appRoot: string) {
     APP_URL: process.env.APP_URL ?? 'http://localhost:3333',
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'error',
     APP_KEY: process.env.APP_KEY ?? 'base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=',
-    DB_CLIENT: database,
   }
-  if (database === 'better-sqlite3') {
-    environment.DB_DATABASE = join(appRoot, 'tmp', 'consumer.sqlite3')
+  if (selected === 'sqlite') {
+    return {
+      ...environment,
+      DB_CLIENT: 'better-sqlite3',
+      DB_DATABASE: join(appRoot, 'tmp', 'consumer.sqlite3'),
+    }
   }
-  return environment
+  // Defaults match the cluster `bin/pg.sh` manages.
+  return {
+    ...environment,
+    DB_CLIENT: 'pg',
+    DB_HOST: process.env.DB_HOST ?? '127.0.0.1',
+    DB_PORT: process.env.DB_PORT ?? '55432',
+    DB_USER: process.env.DB_USER ?? 'package_test',
+    DB_PASSWORD: process.env.DB_PASSWORD ?? '',
+    DB_DATABASE: process.env.DB_DATABASE ?? 'package_test',
+  }
 }

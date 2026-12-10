@@ -14,10 +14,12 @@ import { copyFixture } from './fixture.ts'
 import { runCommand } from './harness.ts'
 import { verifyAppPostgresSchema, verifyPostgresMigration, withPostgresSchema } from './postgres.ts'
 import {
-  readConsumerEnvironment,
-  compatibility,
+  type Database,
+  type Profile,
+  databases,
   fixtureRoot,
   packageName,
+  readConsumerEnvironment,
   repoRoot,
   tempRoot,
 } from './settings.ts'
@@ -28,21 +30,21 @@ const minimumPeers = {
   '@adonisjs/lucid': '22.0.0',
 }
 
-async function installPackedPackage(appRoot: string, archive: string) {
+async function installPackedPackage(appRoot: string, archive: string, profile: Profile) {
   const manifestPath = join(appRoot, 'package.json')
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
   manifest.dependencies ??= {}
   manifest.dependencies[packageName] = `file:${archive}`
   // Compile the same freshly installed declarations with both advertised compiler versions.
   manifest.devDependencies.typescript6 = 'npm:typescript@6.0.3'
-  if (compatibility === 'minimum') {
+  if (profile === 'floor') {
     for (const [name, version] of Object.entries(minimumPeers)) {
       delete manifest.devDependencies?.[name]
       manifest.dependencies[name] = version
     }
   }
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
-  if (compatibility === 'latest') {
+  if (profile === 'latest') {
     await rm(join(appRoot, 'pnpm-lock.yaml'))
   }
   runCommand({ command: 'pnpm', args: ['install', '--no-frozen-lockfile'], cwd: appRoot })
@@ -179,13 +181,23 @@ async function configureTwice(appRoot: string, environment: NodeJS.ProcessEnv) {
 }
 
 /**
- * The example app's tests import `@adonisjs/lucid/plugins/db`, which Lucid ships from 22.4.0. The
- * minimum-peer run installs Lucid 22.0.0, so it drops the suite before compiling the app; the
- * latest-peer run keeps it and runs it.
+ * The example app's test bootstrap registers `dbAssertions` from `@adonisjs/lucid/plugins/db`,
+ * which Lucid ships from 22.4.0. The floor run (Lucid 22.0.0) removes the plugin and the specs that
+ * use it, and still runs the remaining soft-delete, restore, force-delete and trashed-scope tests.
  */
-async function dropTestSuite(appRoot: string) {
-  await rm(join(appRoot, 'tests'), { recursive: true })
-  await rm(join(appRoot, 'bin/test.ts'))
+async function dropDatabaseAssertions(appRoot: string) {
+  const testsRoot = join(appRoot, 'tests')
+  for (const file of await readdir(testsRoot)) {
+    const contents = await readFile(join(testsRoot, file), 'utf8')
+    if (contents.includes('db: dbAssert')) await rm(join(testsRoot, file))
+  }
+  const bootstrapPath = join(testsRoot, 'bootstrap.ts')
+  const bootstrap = await readFile(bootstrapPath, 'utf8')
+  const withoutPlugin = bootstrap
+    .replace("import { dbAssertions } from '@adonisjs/lucid/plugins/db'\n", '')
+    .replace(', dbAssertions(app)]', ']')
+  assert.ok(!withoutPlugin.includes('dbAssertions'), 'The fixture bootstrap changed shape')
+  await writeFile(bootstrapPath, withoutPlugin)
 }
 
 async function verifyConfiguredProviderResolves(appRoot: string, environment: NodeJS.ProcessEnv) {
@@ -212,29 +224,34 @@ async function verifyGeneratedSchema(appRoot: string) {
   assert.match(schema, /\bdeletedAt\b/, 'Generated schema must include deletedAt')
 }
 
-/** Exercise the packed package as a dependency of a separate AdonisJS application. */
-export async function runConsumerApp(archive: string, runName: string) {
-  const appRoot = join(tempRoot, runName)
-  await copyFixture(fixtureRoot, appRoot)
-  if (compatibility === 'minimum') await dropTestSuite(appRoot)
-  await installPackedPackage(appRoot, archive)
-  const installed = await inspectInstalledPackage(appRoot)
-  return withPostgresSchema(
-    readConsumerEnvironment(appRoot),
+/** Migrate one database and run the app's soft-delete tests against it. */
+async function verifyDatabase(appRoot: string, selected: Database) {
+  await withPostgresSchema(
+    readConsumerEnvironment(appRoot, selected),
     async (environment, schema, client) => {
-      await verifyPublicApi(appRoot, environment)
       if (schema) await verifyAppPostgresSchema(appRoot, environment, schema)
-      await configureTwice(appRoot, environment)
-      await verifyConfiguredProviderResolves(appRoot, environment)
       runAceCommand(appRoot, environment, 'schema:generate')
       runAceCommand(appRoot, environment, 'migration:run')
       if (schema && client) await verifyPostgresMigration(client, schema)
       await verifyGeneratedSchema(appRoot)
-      typecheckPublicApi(appRoot, environment)
-      runAceCommand(appRoot, environment, 'build')
-      if (compatibility === 'latest') runAceCommand(appRoot, environment, 'test')
-
-      return { appRoot, ...installed }
+      runAceCommand(appRoot, environment, 'test')
     }
   )
+}
+
+/** Exercise the packed package as a dependency of a separate AdonisJS application. */
+export async function runConsumerApp(archive: string, profile: Profile) {
+  const appRoot = join(tempRoot, profile)
+  await copyFixture(fixtureRoot, appRoot)
+  if (profile === 'floor') await dropDatabaseAssertions(appRoot)
+  await installPackedPackage(appRoot, archive, profile)
+  const installed = await inspectInstalledPackage(appRoot)
+  const environment = readConsumerEnvironment(appRoot, 'sqlite')
+  await verifyPublicApi(appRoot, environment)
+  await configureTwice(appRoot, environment)
+  await verifyConfiguredProviderResolves(appRoot, environment)
+  for (const selected of databases) await verifyDatabase(appRoot, selected)
+  typecheckPublicApi(appRoot, environment)
+  runAceCommand(appRoot, environment, 'build')
+  return { appRoot, ...installed }
 }

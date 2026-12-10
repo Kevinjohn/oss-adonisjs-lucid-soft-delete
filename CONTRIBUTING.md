@@ -70,12 +70,15 @@ The test runner fails when no selected test executes. Skipped and TODO tests do 
 
 `pnpm test` runs the SQLite suite under c8 after linting. CI also runs the suite on PostgreSQL 16
 and MySQL 8.4, and tests the minimum and latest supported peer versions. The packed consumer gate
-runs `pnpm test:consumer` and `pnpm test:consumer --compatibility=minimum`; both pack this package,
-install it into a fresh example application, and run configure, schema generation, migration,
-typechecks with TypeScript 5.9.3 and 6.0.3, production build and app checks. Only the latest-peer
-run executes the example app's tests: they use `@adonisjs/lucid/plugins/db`, which Lucid ships from
-22.4.0, so the minimum-peer run (Lucid 22.0.0) drops them. It requires network access for fixture
-dependencies. The fixture supplies the host's Assembler dependency for configure;
+runs `pnpm test:consumer [--profile=floor|latest|all] [--database=sqlite|pg|all]` (default: all
+profiles on both databases). Each profile packs this package, installs it into a fresh example
+application against the declared peer floor or the latest compatible peers, and runs configure,
+typechecks with TypeScript 5.9.3 and 6.0.3 and a production build. On each database it runs schema
+generation, migration and the example app's soft-delete tests; PostgreSQL runs use and drop a fresh
+schema. The floor run (Lucid 22.0.0) leaves out the specs that use `@adonisjs/lucid/plugins/db`,
+which Lucid ships from 22.4.0. PostgreSQL defaults to the cluster `bin/pg.sh` manages; set
+`CONSUMER_PG_EXTERNAL=1` and the `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` and `DB_DATABASE`
+variables to use your own server. It requires network access for fixture dependencies. The fixture supplies the host's Assembler dependency for configure;
 it is not a runtime dependency of the library.
 
 The [Tested against table](README-AGENTS.md#tested-against) mirrors `.github/workflows/checks.yml`

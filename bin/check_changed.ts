@@ -152,8 +152,9 @@ if (plan.tests.length && !buildPassed) {
 } else if (!plan.skipped.includes('test suite')) console.log('tests: skip (no tests affected)')
 if (plan.skipped.includes('test suite')) console.log('test suite: skip (--static)')
 
-if (plan.consumer) await runCheckStep('consumer', 'pnpm', ['test:consumer'])
-else if (plan.skipped.includes('consumer')) console.log('consumer: skip (--static)')
+if (plan.consumer) {
+  await runCheckStep('consumer', 'pnpm', ['test:consumer', '--profile=latest', '--database=sqlite'])
+} else if (plan.skipped.includes('consumer')) console.log('consumer: skip (--static)')
 else console.log('consumer: skip (no consumer inputs changed)')
 
 await runCheckStep('docs', 'pnpm', ['docs:check'])

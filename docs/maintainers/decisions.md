@@ -252,3 +252,9 @@ This log records implementation decisions made during and after the delivery of 
 - **Decision:** The example app's tests assert rows with `dbAssertions` from `@adonisjs/lucid/plugins/db`. The installed-consumer gate runs them only in its latest-peer mode; the minimum-peer mode drops `tests/` and `bin/test.ts` before compiling the app and skips `ace test`.
 - **Reason:** Lucid exports `./plugins/db` from 22.4.0; the minimum-peer mode installs the 22.0.0 floor. Raising the peer floor to run example tests would lock out users on 22.0 to 22.3. Owner decision (#363).
 - **Evidence:** `bin/helpers/consumer/consumer_app.ts`; the package's own suite still runs against the minimum peers in the `min-peers` job.
+
+## 2026-12-10: Run the packed consumer per peer profile on SQLite and PostgreSQL
+
+- **Decision:** `pnpm test:consumer` takes `--profile=floor|latest|all` and `--database=sqlite|pg|all` (default all on both), replacing `--compatibility=latest|minimum` and the `DB_CLIENT` switch. Each profile installs once, then migrates and runs the example app's tests on each database. The floor profile now runs the specs that do not use `dbAssertions` instead of skipping `ace test`. CI runs the latest profile on both databases in `checks.yml` and every profile and database in the `compat.yml` `consumer` job.
+- **Reason:** Exercise soft delete, restore, force delete and trashed scopes through the packed package at the peer floor on both databases, without raising the Lucid floor (#363 still applies). Mirrors the access-control consumer interface.
+- **Evidence:** `bin/test_consumer.ts`, `bin/helpers/consumer/consumer_app.ts`, `bin/helpers/consumer/settings.ts`.
