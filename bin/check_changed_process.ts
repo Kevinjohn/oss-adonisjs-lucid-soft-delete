@@ -51,6 +51,8 @@ type Kill = (pid: number, signal: NodeJS.Signals) => void
 type Terminate = typeof terminateStep
 type RunStepOptions = StepCommandOptions & {
   setActiveChild: SetActiveChild
+  /** The step's environment; the runner's own environment by default. */
+  env?: NodeJS.ProcessEnv
   timeoutMs?: number
   terminationGraceMs?: number
   terminate?: Terminate
@@ -149,6 +151,7 @@ export function runStep({
   nodeExecutable,
   pnpmEntry,
   setActiveChild,
+  env = process.env,
   timeoutMs = STEP_TIMEOUT_MS,
   terminationGraceMs = TERMINATION_GRACE_MS,
   terminate = terminateStep,
@@ -162,6 +165,7 @@ export function runStep({
   return new Promise((resolve) => {
     const child = spawn(invocation.executable, invocation.args, {
       detached: platform !== 'win32',
+      env,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     })

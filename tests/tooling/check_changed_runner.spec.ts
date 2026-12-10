@@ -558,6 +558,19 @@ test.group('check:changed runner test outcome', () => {
     )
   })
 
+  test('runs a step with its own environment', async ({ assert }) => {
+    const result = await runStep({
+      command: process.execPath,
+      args: ['-e', 'process.stdout.write(String(process.env.STEP_ONLY))'],
+      platform: process.platform,
+      nodeExecutable: process.execPath,
+      setActiveChild: () => {},
+      env: { ...process.env, STEP_ONLY: '1' },
+    })
+    assert.deepEqual(result, { code: 0, output: '1' })
+    assert.isUndefined(process.env.STEP_ONLY)
+  })
+
   test('returns a clear failure if Windows has no pnpm script entry point', async ({ assert }) => {
     assert.deepEqual(
       await runStep({
