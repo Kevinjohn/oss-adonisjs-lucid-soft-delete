@@ -62,14 +62,18 @@ export function readConsumerEnvironment(appRoot: string, selected: Database) {
       DB_DATABASE: join(appRoot, 'tmp', 'consumer.sqlite3'),
     }
   }
-  // Defaults match the cluster `bin/pg.sh` manages.
+  if (externalPostgres) return { ...environment, DB_CLIENT: 'pg' }
+  // A managed run targets only the cluster `bin/pg.sh` starts, whatever the caller exported.
+  const managed = Object.fromEntries(
+    Object.entries(environment).filter(([name]) => !name.startsWith('PG'))
+  )
   return {
-    ...environment,
+    ...managed,
     DB_CLIENT: 'pg',
-    DB_HOST: process.env.DB_HOST ?? '127.0.0.1',
+    DB_HOST: '127.0.0.1',
     DB_PORT: process.env.DB_PORT ?? '55432',
-    DB_USER: process.env.DB_USER ?? 'package_test',
-    DB_PASSWORD: process.env.DB_PASSWORD ?? '',
-    DB_DATABASE: process.env.DB_DATABASE ?? 'package_test',
+    DB_USER: 'package_test',
+    DB_PASSWORD: '',
+    DB_DATABASE: 'package_test',
   }
 }

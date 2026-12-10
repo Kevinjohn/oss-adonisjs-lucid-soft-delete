@@ -66,6 +66,9 @@ export async function withPostgresSchema<T>(
   let result!: T
   let failure
   try {
+    const { rows } = await client.query('SHOW server_version_num')
+    const major = Math.floor(Number(rows[0].server_version_num) / 10_000)
+    assert.equal(major, 16, `The PostgreSQL consumer gate needs PostgreSQL 16; found ${major}`)
     await client.query(`CREATE SCHEMA "${schema}"`)
     created = true
     console.log(`Created isolated PostgreSQL schema: ${schema}`)

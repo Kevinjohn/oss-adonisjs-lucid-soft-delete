@@ -34,11 +34,20 @@ async function packCandidate() {
   return join(destination, archives[0])
 }
 
-/** Start the managed cluster unless one is supplied; report whether this run owns it. */
+/**
+ * Start the managed cluster unless one is supplied. A run uses only a cluster it started, so no
+ * other run can stop it midway and this run never stops a cluster someone else relies on.
+ */
 function startPostgres() {
   if (!databases.includes('pg') || externalPostgres) return false
   const output = runCommand({ command: 'bash', args: ['bin/pg.sh', 'start'], cwd: repoRoot })
-  return !output.includes('already running')
+  if (output.includes('already running')) {
+    throw new Error(
+      'The bin/pg.sh cluster is already running for another run. Stop it with `pnpm pg:stop`, or ' +
+        'set CONSUMER_PG_EXTERNAL=1 and DB_* to use a server you manage.'
+    )
+  }
+  return true
 }
 
 let ownsPostgres = false
