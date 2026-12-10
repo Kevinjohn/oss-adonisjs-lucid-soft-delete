@@ -153,3 +153,15 @@ export function readTestOutcome(output: string, exitCode: number): TestOutcome {
     executed: passed + failed + regressions,
   }
 }
+
+/**
+ * The consumer gate for a changed batch: latest peers, on the caller's selected database. A
+ * `DB_CLIENT=pg` caller supplies its own PostgreSQL through the `DB_*` variables.
+ */
+export function consumerStep(environment: NodeJS.ProcessEnv) {
+  const pg = environment.DB_CLIENT === 'pg'
+  return {
+    args: ['test:consumer', '--profile=latest', `--database=${pg ? 'pg' : 'sqlite'}`],
+    environment: pg ? { CONSUMER_PG_EXTERNAL: '1' } : {},
+  }
+}

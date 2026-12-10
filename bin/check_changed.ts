@@ -9,7 +9,7 @@
 
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { type Change, planChecks, readTestOutcome } from './check_changed_plan.ts'
+import { type Change, consumerStep, planChecks, readTestOutcome } from './check_changed_plan.ts'
 import { runStep, terminateStepForSignal, updateActiveChild } from './check_changed_process.ts'
 
 function git(args: string[]): string {
@@ -153,7 +153,9 @@ if (plan.tests.length && !buildPassed) {
 if (plan.skipped.includes('test suite')) console.log('test suite: skip (--static)')
 
 if (plan.consumer) {
-  await runCheckStep('consumer', 'pnpm', ['test:consumer', '--profile=latest', '--database=sqlite'])
+  const consumer = consumerStep(process.env)
+  Object.assign(process.env, consumer.environment)
+  await runCheckStep('consumer', 'pnpm', consumer.args)
 } else if (plan.skipped.includes('consumer')) console.log('consumer: skip (--static)')
 else console.log('consumer: skip (no consumer inputs changed)')
 
