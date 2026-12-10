@@ -163,6 +163,10 @@ test.group('check:changed plan', () => {
       ['bin/check_profiles.ts', ['tests/tooling/check_profiles.spec.ts']],
       ['bin/helpers/consumer/fixture.ts', ['tests/tooling/consumer_fixture.spec.ts']],
       ['bin/helpers/consumer/arguments.ts', ['tests/tooling/consumer_arguments.spec.ts']],
+      [
+        'bin/helpers/consumer/managed_postgres.ts',
+        ['tests/tooling/consumer_managed_postgres.spec.ts'],
+      ],
       ['.github/workflows/checks.yml', ['tests/tooling/check_profiles.spec.ts']],
       ['.github/workflows/compat.yml', ['tests/tooling/check_profiles.spec.ts']],
       ['.github/workflows/release.yml', ['tests/tooling/release_workflow.spec.ts']],

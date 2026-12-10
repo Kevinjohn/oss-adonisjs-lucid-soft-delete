@@ -14,6 +14,7 @@ import { mkdir, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runConsumerApp } from './helpers/consumer/consumer_app.ts'
 import { interruptionExitCode, runCommand } from './helpers/consumer/harness.ts'
+import { startManagedPostgres } from './helpers/consumer/managed_postgres.ts'
 import {
   databases,
   externalPostgres,
@@ -35,36 +36,18 @@ async function packCandidate() {
   return join(destination, archives[0])
 }
 
-const clusterInUse =
-  'The bin/pg.sh cluster is already running for another run. Stop it with `pnpm pg:stop`, or ' +
-  'set CONSUMER_PG_EXTERNAL=1 and DB_* to use a server you manage.'
-let ownsPostgres = false
+const postgres = { owned: false }
 
-/**
- * Start the managed cluster unless one is supplied. A run uses only a cluster it started, so no
- * other run can stop it midway and this run never stops a cluster someone else relies on.
- */
 function startPostgres() {
   if (!databases.includes('pg') || externalPostgres) return
-  // `pg.sh status` exits 0 for a running cluster. Other states fail in `pg.sh start`, and
-  // `pg.sh stop` refuses a cluster it cannot identify as its own.
-  if (spawnSync('bash', ['bin/pg.sh', 'status'], { cwd: repoRoot }).status === 0) {
-    throw new Error(clusterInUse)
-  }
-  // Own the cluster before starting it, so an interrupted start is still stopped. Stopping a
-  // cluster that never started is a no-op.
-  ownsPostgres = true
-  const output = runCommand({
-    command: 'bash',
-    args: ['bin/pg.sh', 'start'],
-    cwd: repoRoot,
-    cleanup: true,
-  })
-  if (output.includes('already running')) {
-    // Another run started it between the status check and this start.
-    ownsPostgres = false
-    throw new Error(clusterInUse)
-  }
+  startManagedPostgres(
+    {
+      isRunning: () => spawnSync('bash', ['bin/pg.sh', 'status'], { cwd: repoRoot }).status === 0,
+      start: () =>
+        runCommand({ command: 'bash', args: ['bin/pg.sh', 'start'], cwd: repoRoot, cleanup: true }),
+    },
+    postgres
+  )
 }
 
 try {
@@ -82,7 +65,7 @@ try {
   console.error(`Consumer run directory kept for inspection: ${tempRoot}`)
   process.exitCode = 1
 } finally {
-  if (ownsPostgres) {
+  if (postgres.owned) {
     try {
       runCommand({ command: 'bash', args: ['bin/pg.sh', 'stop'], cwd: repoRoot, cleanup: true })
     } catch (error) {

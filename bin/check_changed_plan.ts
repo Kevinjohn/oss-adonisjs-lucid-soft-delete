@@ -49,6 +49,10 @@ const SPEC_BY_INPUT: [RegExp, string[]][] = [
   [/^bin\/check_profiles\.ts$/, ['tests/tooling/check_profiles.spec.ts']],
   [/^bin\/helpers\/consumer\/fixture\.ts$/, ['tests/tooling/consumer_fixture.spec.ts']],
   [/^bin\/helpers\/consumer\/arguments\.ts$/, ['tests/tooling/consumer_arguments.spec.ts']],
+  [
+    /^bin\/helpers\/consumer\/managed_postgres\.ts$/,
+    ['tests/tooling/consumer_managed_postgres.spec.ts'],
+  ],
   [/^\.github\/workflows\/(checks|compat|docs)\.yml$/, ['tests/tooling/check_profiles.spec.ts']],
   [/^\.github\/workflows\/docs\.yml$/, ['tests/docs_workflow.spec.ts']],
 ]
