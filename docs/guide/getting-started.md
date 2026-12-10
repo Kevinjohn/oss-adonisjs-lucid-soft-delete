@@ -178,5 +178,6 @@ This guide targets the `v0.9.2` tag selected above. Keep that revision when repr
 installs the release tarball instead; the README's install section gives its URL. GitHub releases are the package distribution source.
 
 The fixture establishes package behavior only. For installed-package checks, including the
-latest-compatible and minimum-peer packed-consumer runs, see [the example guide](../../examples/README.md).
+floor and latest peer profiles of the packed consumer on SQLite and PostgreSQL, see
+[the example guide](../../examples/README.md).
 Preserved transaction and lifecycle evidence, and its limitations, are also described there.

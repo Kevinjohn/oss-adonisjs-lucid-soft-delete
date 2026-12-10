@@ -602,7 +602,7 @@ with the existing application migrations before invoking the service. It adds on
   not an immutable history table. A new deletion replaces an earlier association for the same row.
   The foreign key uses `ON DELETE RESTRICT`, so a group cannot be removed while records reference it.
 
-The fixture migrations run automatically in both installed-consumer gates. No new package
+The fixture migrations run automatically in every packed-consumer profile and database. No new package
 configuration or installation command is needed; follow the [getting started setup](../guide/getting-started.md#prerequisites-and-source-checkout)
 for an installed app. The service imports only public packed package exports:
 

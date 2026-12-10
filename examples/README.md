@@ -176,5 +176,5 @@ to the application. It needs no package-owned undo framework.
 
 The recipe keeps a fresh group identity and a current deletion association separately from the
 soft-delete timestamp. This prevents an earlier group from restoring or purging a later deletion,
-even if their deletion timestamps happen to be equal. Both installed-consumer commands above run
-the same service functions shown in the recipe.
+even if their deletion timestamps happen to be equal. The latest-peer consumer run executes the
+same service functions shown in the recipe on SQLite and PostgreSQL.
