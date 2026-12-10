@@ -16,16 +16,48 @@ function redact(value: unknown) {
   return password ? String(value).split(password).join('[REDACTED]') : String(value)
 }
 
+const signalExitCodes = { SIGINT: 130, SIGTERM: 143 } as const
+let interruptedBy: keyof typeof signalExitCodes | undefined
+
+/**
+ * The first SIGINT or SIGTERM stops the run at its next command, so the callers' cleanup still
+ * drops the schema and stops an owned cluster. A second signal exits at once.
+ */
+let signalsReceived = 0
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(signal, () => {
+    interruptedBy ??= signal
+    if (++signalsReceived > 1) process.exit(signalExitCodes[interruptedBy])
+  })
+}
+
+/** The exit code for the signal that interrupted the run, if any. */
+export function interruptionExitCode() {
+  return interruptedBy && signalExitCodes[interruptedBy]
+}
+
 type CommandOptions = {
   command: string
   args: string[]
   cwd: string
   environment?: NodeJS.ProcessEnv
+  /** Cleanup commands still run after an interruption. */
+  cleanup?: boolean
 }
 
 /** Run one command and retain its useful output in the consumer-gate log. */
-export function runCommand({ command, args, cwd, environment = process.env }: CommandOptions) {
+export function runCommand({
+  command,
+  args,
+  cwd,
+  environment = process.env,
+  cleanup = false,
+}: CommandOptions) {
   const label = `${command} ${args.join(' ')}`
+  const stopIfInterrupted = () => {
+    if (interruptedBy && !cleanup) throw new Error(`${label} interrupted by ${interruptedBy}`)
+  }
+  stopIfInterrupted()
   console.log(`\n[${relative(repoRoot, cwd) || '.'}] $ ${label}`)
   const result = spawnSync(command, args, {
     cwd,
@@ -35,6 +67,9 @@ export function runCommand({ command, args, cwd, environment = process.env }: Co
   })
   const output = [result.stdout, result.stderr].filter(Boolean).join('')
   if (output) console.log(redact(output).trimEnd())
+  // A terminal signal reaches the child too; record it before this run's handler is dispatched.
+  if (result.signal === 'SIGINT' || result.signal === 'SIGTERM') interruptedBy ??= result.signal
+  stopIfInterrupted()
   if (result.error || result.status !== 0) {
     throw new Error(
       `${label} failed (${result.status ?? 'could not start'}): ${redact(result.error?.message ?? output.slice(-6000))}`

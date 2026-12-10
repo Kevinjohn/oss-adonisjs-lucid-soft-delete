@@ -12,7 +12,7 @@
 import { mkdir, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runConsumerApp } from './helpers/consumer/consumer_app.ts'
-import { runCommand } from './helpers/consumer/harness.ts'
+import { interruptionExitCode, runCommand } from './helpers/consumer/harness.ts'
 import {
   databases,
   externalPostgres,
@@ -40,7 +40,13 @@ async function packCandidate() {
  */
 function startPostgres() {
   if (!databases.includes('pg') || externalPostgres) return false
-  const output = runCommand({ command: 'bash', args: ['bin/pg.sh', 'start'], cwd: repoRoot })
+  // Record ownership even when a signal arrives during start; the next command stops the run.
+  const output = runCommand({
+    command: 'bash',
+    args: ['bin/pg.sh', 'start'],
+    cwd: repoRoot,
+    cleanup: true,
+  })
   if (output.includes('already running')) {
     throw new Error(
       'The bin/pg.sh cluster is already running for another run. Stop it with `pnpm pg:stop`, or ' +
@@ -68,10 +74,13 @@ try {
 } finally {
   if (ownsPostgres) {
     try {
-      runCommand({ command: 'bash', args: ['bin/pg.sh', 'stop'], cwd: repoRoot })
+      runCommand({ command: 'bash', args: ['bin/pg.sh', 'stop'], cwd: repoRoot, cleanup: true })
     } catch (error) {
       console.error(error?.stack ?? error)
       process.exitCode = 1
     }
   }
 }
+// Let a pending signal handler run before choosing the exit code.
+await new Promise((resolve) => setImmediate(resolve))
+process.exitCode = interruptionExitCode() ?? process.exitCode
