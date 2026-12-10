@@ -24,10 +24,12 @@ import {
   tempRoot,
 } from './settings.ts'
 
-const minimumPeers = {
+/** Lucid 22 requires Luxon ^3.4.4, above this package's own ^3.0.0 Luxon peer floor. */
+const floorPeers = {
   '@adonisjs/assembler': '8.0.0',
   '@adonisjs/core': '7.0.0',
   '@adonisjs/lucid': '22.0.0',
+  'luxon': '3.4.4',
 }
 
 async function installPackedPackage(appRoot: string, archive: string, profile: Profile) {
@@ -38,7 +40,7 @@ async function installPackedPackage(appRoot: string, archive: string, profile: P
   // Compile the same freshly installed declarations with both advertised compiler versions.
   manifest.devDependencies.typescript6 = 'npm:typescript@6.0.3'
   if (profile === 'floor') {
-    for (const [name, version] of Object.entries(minimumPeers)) {
+    for (const [name, version] of Object.entries(floorPeers)) {
       delete manifest.devDependencies?.[name]
       manifest.dependencies[name] = version
     }
@@ -48,6 +50,21 @@ async function installPackedPackage(appRoot: string, archive: string, profile: P
     await rm(join(appRoot, 'pnpm-lock.yaml'))
   }
   runCommand({ command: 'pnpm', args: ['install', '--no-frozen-lockfile'], cwd: appRoot })
+}
+
+/** The packed package must resolve exactly the floor peers, not a newer copy. */
+async function verifyFloorPeers(appRoot: string) {
+  const packageModules = join(await realpath(join(appRoot, 'node_modules', packageName)), '../..')
+  for (const [name, version] of Object.entries(floorPeers)) {
+    for (const modules of [join(appRoot, 'node_modules'), packageModules]) {
+      const installed = JSON.parse(await readFile(join(modules, name, 'package.json'), 'utf8'))
+      assert.equal(
+        installed.version,
+        version,
+        `${name} resolved ${installed.version} in ${modules}`
+      )
+    }
+  }
 }
 
 async function inspectInstalledPackage(appRoot: string) {
@@ -245,6 +262,7 @@ export async function runConsumerApp(archive: string, profile: Profile) {
   await copyFixture(fixtureRoot, appRoot)
   if (profile === 'floor') await dropDatabaseAssertions(appRoot)
   await installPackedPackage(appRoot, archive, profile)
+  if (profile === 'floor') await verifyFloorPeers(appRoot)
   const installed = await inspectInstalledPackage(appRoot)
   const environment = readConsumerEnvironment(appRoot, 'sqlite')
   await verifyPublicApi(appRoot, environment)
