@@ -48,6 +48,11 @@ const SPEC_BY_INPUT: [RegExp, string[]][] = [
   [/^bin\/pg\.sh$/, ['tests/tooling/pg_lock.spec.ts']],
   [/^bin\/check_profiles\.ts$/, ['tests/tooling/check_profiles.spec.ts']],
   [/^bin\/helpers\/consumer\/fixture\.ts$/, ['tests/tooling/consumer_fixture.spec.ts']],
+  [/^bin\/helpers\/consumer\/arguments\.ts$/, ['tests/tooling/consumer_arguments.spec.ts']],
+  [
+    /^bin\/helpers\/consumer\/managed_postgres\.ts$/,
+    ['tests/tooling/consumer_managed_postgres.spec.ts'],
+  ],
   [/^\.github\/workflows\/(checks|compat|docs)\.yml$/, ['tests/tooling/check_profiles.spec.ts']],
   [/^\.github\/workflows\/docs\.yml$/, ['tests/docs_workflow.spec.ts']],
 ]
@@ -151,5 +156,17 @@ export function readTestOutcome(output: string, exitCode: number): TestOutcome {
   return {
     passed: exitCode === 0 && recognized && passed + regressions > 0 && failed === 0,
     executed: passed + failed + regressions,
+  }
+}
+
+/**
+ * The consumer gate for a changed batch: latest peers, on the caller's selected database. A
+ * `DB_CLIENT=pg` caller supplies its own PostgreSQL through the `DB_*` variables.
+ */
+export function consumerStep(environment: NodeJS.ProcessEnv) {
+  const pg = environment.DB_CLIENT === 'pg'
+  return {
+    args: ['test:consumer', '--profile=latest', `--database=${pg ? 'pg' : 'sqlite'}`],
+    environment: pg ? { CONSUMER_PG_EXTERNAL: '1' } : {},
   }
 }

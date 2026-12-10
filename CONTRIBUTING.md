@@ -36,9 +36,10 @@ pnpm quick:test
 ## Checks
 
 `pnpm check` runs formatting, lint, local docs checks, types, SQLite tests, build and built exports.
-`pnpm check --full` appends PostgreSQL, coverage, MySQL and the default installed consumer. The
-documentation site build is a deliberate separate gate: run `pnpm docs:build` when its sources
-change. Full does not include that build or the separate minimum-compatibility consumer mode.
+`pnpm check --full` appends PostgreSQL, coverage, MySQL and the packed consumer, which runs the floor
+and latest peer profiles on SQLite and on a PostgreSQL 16 cluster it manages. The documentation
+site build is a deliberate separate gate: run `pnpm docs:build` when its sources change. Full does
+not include that build.
 
 Run the repository scripts, not the bare tools:
 
@@ -70,12 +71,16 @@ The test runner fails when no selected test executes. Skipped and TODO tests do 
 
 `pnpm test` runs the SQLite suite under c8 after linting. CI also runs the suite on PostgreSQL 16
 and MySQL 8.4, and tests the minimum and latest supported peer versions. The packed consumer gate
-runs `pnpm test:consumer` and `pnpm test:consumer --compatibility=minimum`; both pack this package,
-install it into a fresh example application, and run configure, schema generation, migration,
-typechecks with TypeScript 5.9.3 and 6.0.3, production build and app checks. Only the latest-peer
-run executes the example app's tests: they use `@adonisjs/lucid/plugins/db`, which Lucid ships from
-22.4.0, so the minimum-peer run (Lucid 22.0.0) drops them. It requires network access for fixture
-dependencies. The fixture supplies the host's Assembler dependency for configure;
+runs `pnpm test:consumer [--profile=floor|latest|all] [--database=sqlite|pg|all]` (default: all
+profiles on both databases). Each profile packs this package, installs it into a fresh example
+application against the declared peer floor (Luxon at 3.4.4, Lucid 22's own floor) or the latest
+compatible peers, and runs configure and a production build. On each database it regenerates the
+schema, migrates, typechecks with TypeScript 5.9.3 and 6.0.3 and runs the example app's soft-delete
+tests; PostgreSQL runs use and drop a fresh schema. The floor run (Lucid 22.0.0) leaves out the
+specs that use `@adonisjs/lucid/plugins/db`, which Lucid ships from 22.4.0. PostgreSQL defaults to
+a cluster the run starts and stops with `bin/pg.sh`, and refuses one that is already running; set
+`CONSUMER_PG_EXTERNAL=1` and the `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` and `DB_DATABASE`
+variables to use your own PostgreSQL 16 server. It requires network access for fixture dependencies. The fixture supplies the host's Assembler dependency for configure;
 it is not a runtime dependency of the library.
 
 The [Tested against table](README-AGENTS.md#tested-against) mirrors `.github/workflows/checks.yml`

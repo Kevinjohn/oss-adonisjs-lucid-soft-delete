@@ -8,7 +8,7 @@
  */
 
 import { test } from '@japa/runner'
-import { planChecks, readTestOutcome } from '../../bin/check_changed_plan.ts'
+import { consumerStep, planChecks, readTestOutcome } from '../../bin/check_changed_plan.ts'
 
 const changed = (...paths: string[]) => paths.map((path) => ({ path, deleted: false }))
 
@@ -162,6 +162,11 @@ test.group('check:changed plan', () => {
       ['bin/pg.sh', ['tests/tooling/pg_lock.spec.ts']],
       ['bin/check_profiles.ts', ['tests/tooling/check_profiles.spec.ts']],
       ['bin/helpers/consumer/fixture.ts', ['tests/tooling/consumer_fixture.spec.ts']],
+      ['bin/helpers/consumer/arguments.ts', ['tests/tooling/consumer_arguments.spec.ts']],
+      [
+        'bin/helpers/consumer/managed_postgres.ts',
+        ['tests/tooling/consumer_managed_postgres.spec.ts'],
+      ],
       ['.github/workflows/checks.yml', ['tests/tooling/check_profiles.spec.ts']],
       ['.github/workflows/compat.yml', ['tests/tooling/check_profiles.spec.ts']],
       ['.github/workflows/release.yml', ['tests/tooling/release_workflow.spec.ts']],
@@ -338,5 +343,23 @@ test.group('check:changed test outcome', () => {
       passed: false,
       executed: 0,
     })
+  })
+})
+
+test.group('check:changed consumer step', () => {
+  test('keeps a DB_CLIENT=pg caller on its own PostgreSQL server', ({ assert }) => {
+    assert.deepEqual(consumerStep({ DB_CLIENT: 'pg' }), {
+      args: ['test:consumer', '--profile=latest', '--database=pg'],
+      environment: { CONSUMER_PG_EXTERNAL: '1' },
+    })
+  })
+
+  test('uses SQLite for any other database selection', ({ assert }) => {
+    for (const client of [undefined, 'better-sqlite3', 'mysql2']) {
+      assert.deepEqual(consumerStep({ DB_CLIENT: client }), {
+        args: ['test:consumer', '--profile=latest', '--database=sqlite'],
+        environment: {},
+      })
+    }
   })
 })

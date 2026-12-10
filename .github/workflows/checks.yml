@@ -103,4 +103,8 @@ jobs:
       - if: matrix.database == 'better-sqlite3'
         run: pnpm test:built-exports
       - if: matrix.database == 'better-sqlite3'
-        run: pnpm test:consumer
+        run: pnpm test:consumer --profile=latest --database=sqlite
+      - if: matrix.database == 'pg'
+        run: pnpm test:consumer --profile=latest --database=pg
+        env:
+          CONSUMER_PG_EXTERNAL: '1'

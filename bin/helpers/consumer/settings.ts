@@ -11,6 +11,7 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { type Database, parseConsumerArguments } from './arguments.ts'
 
 export const packageName = '@kevinjohn/adonisjs-lucid-soft-delete'
 export const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -20,27 +21,14 @@ if (Number(process.versions.node.split('.')[0]) !== 24) {
   throw new Error(`The installed-consumer gate requires Node 24; found ${process.versions.node}`)
 }
 
-const cliArguments = process.argv.slice(2)
-const compatibilityArguments = cliArguments.filter((argument) =>
-  argument.startsWith('--compatibility=')
-)
-if (compatibilityArguments.length > 1 || cliArguments.length !== compatibilityArguments.length) {
-  throw new Error('Usage: node bin/test_consumer.ts [--compatibility=latest|minimum]')
-}
-
-export const compatibility = compatibilityArguments[0]?.split('=')[1] ?? 'latest'
-if (compatibility !== 'latest' && compatibility !== 'minimum') {
-  throw new Error(`Unsupported compatibility mode: ${compatibility}`)
-}
-
-export const database = process.env.DB_CLIENT === 'pg' ? 'pg' : 'better-sqlite3'
-if (process.env.DB_CLIENT && !['pg', 'better-sqlite3'].includes(process.env.DB_CLIENT)) {
-  throw new Error(`Unsupported DB_CLIENT for the installed-consumer gate: ${process.env.DB_CLIENT}`)
-}
+export type { Database, Profile } from './arguments.ts'
+export const { profiles, databases } = parseConsumerArguments(process.argv.slice(2))
+/** CI and Docker runs supply their own PostgreSQL; otherwise `bin/pg.sh` manages one. */
+export const externalPostgres = process.env.CONSUMER_PG_EXTERNAL === '1'
 
 export const tempRoot = await mkdtemp(join(tmpdir(), 'adonisjs-lucid-soft-delete-consumer-'))
 
-export function readConsumerEnvironment(appRoot: string) {
+export function readConsumerEnvironment(appRoot: string, selected: Database) {
   const environment: NodeJS.ProcessEnv = {
     ...process.env,
     CI: 'true',
@@ -50,10 +38,26 @@ export function readConsumerEnvironment(appRoot: string) {
     APP_URL: process.env.APP_URL ?? 'http://localhost:3333',
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'error',
     APP_KEY: process.env.APP_KEY ?? 'base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=',
-    DB_CLIENT: database,
   }
-  if (database === 'better-sqlite3') {
-    environment.DB_DATABASE = join(appRoot, 'tmp', 'consumer.sqlite3')
+  if (selected === 'sqlite') {
+    return {
+      ...environment,
+      DB_CLIENT: 'better-sqlite3',
+      DB_DATABASE: join(appRoot, 'tmp', 'consumer.sqlite3'),
+    }
   }
-  return environment
+  if (externalPostgres) return { ...environment, DB_CLIENT: 'pg' }
+  // A managed run targets only the cluster `bin/pg.sh` starts, whatever the caller exported.
+  const managed = Object.fromEntries(
+    Object.entries(environment).filter(([name]) => !name.startsWith('PG'))
+  )
+  return {
+    ...managed,
+    DB_CLIENT: 'pg',
+    DB_HOST: '127.0.0.1',
+    DB_PORT: process.env.DB_PORT ?? '55432',
+    DB_USER: 'package_test',
+    DB_PASSWORD: '',
+    DB_DATABASE: 'package_test',
+  }
 }

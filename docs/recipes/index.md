@@ -602,7 +602,7 @@ with the existing application migrations before invoking the service. It adds on
   not an immutable history table. A new deletion replaces an earlier association for the same row.
   The foreign key uses `ON DELETE RESTRICT`, so a group cannot be removed while records reference it.
 
-The fixture migrations run automatically in both installed-consumer gates. No new package
+The fixture migrations run automatically in every packed-consumer profile and database. No new package
 configuration or installation command is needed; follow the [getting started setup](../guide/getting-started.md#prerequisites-and-source-checkout)
 for an installed app. The service imports only public packed package exports:
 
@@ -980,8 +980,8 @@ the callback and committing would defeat this atomicity guarantee.
 The installed-consumer
 [`group_recovery.spec.ts`](../../examples/app/tests/group_recovery.spec.ts) imports these exact
 operations and compares persisted row, group and association state across success, stale cleanup
-and rollback. Run `pnpm docs:check`, `pnpm test:consumer` and
-`pnpm test:consumer --compatibility=minimum` from the repository root with Node 24 and pnpm 11.
+and rollback. Run `pnpm docs:check` and `pnpm test:consumer --profile=latest` from the repository
+root with Node 24 and pnpm 11.
 This recipe composes the package's lifecycle APIs; use `{ receipt: true }` when a batch must record the exact rows it changed.
 
 ## Choose a unique index that allows reuse

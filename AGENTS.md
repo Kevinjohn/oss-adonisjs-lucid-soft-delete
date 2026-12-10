@@ -21,7 +21,8 @@ The same rules as `CONTRIBUTING.md`; every change follows them.
 ## Checks
 
 - `pnpm check` runs formatting, lint, local docs checks, types, SQLite tests, build and built exports.
-- `pnpm check --full` appends PostgreSQL, coverage, MySQL and the default installed consumer.
+- `pnpm check --full` appends PostgreSQL, coverage, MySQL and the packed consumer (floor and latest
+  peer profiles on SQLite and a managed PostgreSQL 16 cluster).
   This repository deliberately runs `pnpm docs:build` separately; full does not include it.
 - `pnpm format:check` checks formatting on tracked files.
 - `pnpm lint` runs ESLint with the AdonisJS config.

@@ -9,7 +9,7 @@
 
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { type Change, planChecks, readTestOutcome } from './check_changed_plan.ts'
+import { type Change, consumerStep, planChecks, readTestOutcome } from './check_changed_plan.ts'
 import { runStep, terminateStepForSignal, updateActiveChild } from './check_changed_process.ts'
 
 function git(args: string[]): string {
@@ -49,10 +49,15 @@ for (const [signal, code] of [
 }
 
 /** Run a command with a bounded timeout and platform-specific child cleanup. */
-function run(command: string, args: string[]): Promise<{ code: number; output: string }> {
+function run(
+  command: string,
+  args: string[],
+  env?: NodeJS.ProcessEnv
+): Promise<{ code: number; output: string }> {
   return runStep({
     command,
     args,
+    env,
     platform: process.platform,
     nodeExecutable: process.execPath,
     pnpmEntry: process.env.npm_execpath,
@@ -79,8 +84,13 @@ function reportCheckResult({ name, passed, detail, output = '' }: CheckResult): 
   }
 }
 
-async function runCheckStep(name: string, command: string, args: string[]): Promise<boolean> {
-  const { code, output } = await run(command, args)
+async function runCheckStep(
+  name: string,
+  command: string,
+  args: string[],
+  env?: NodeJS.ProcessEnv
+): Promise<boolean> {
+  const { code, output } = await run(command, args, env)
   reportCheckResult({ name, passed: code === 0, output })
   return code === 0
 }
@@ -152,8 +162,10 @@ if (plan.tests.length && !buildPassed) {
 } else if (!plan.skipped.includes('test suite')) console.log('tests: skip (no tests affected)')
 if (plan.skipped.includes('test suite')) console.log('test suite: skip (--static)')
 
-if (plan.consumer) await runCheckStep('consumer', 'pnpm', ['test:consumer'])
-else if (plan.skipped.includes('consumer')) console.log('consumer: skip (--static)')
+if (plan.consumer) {
+  const consumer = consumerStep(process.env)
+  await runCheckStep('consumer', 'pnpm', consumer.args, { ...process.env, ...consumer.environment })
+} else if (plan.skipped.includes('consumer')) console.log('consumer: skip (--static)')
 else console.log('consumer: skip (no consumer inputs changed)')
 
 await runCheckStep('docs', 'pnpm', ['docs:check'])
