@@ -21,7 +21,8 @@ let interruptedBy: keyof typeof signalExitCodes | undefined
 
 /**
  * The first SIGINT or SIGTERM stops the run at its next command, so the callers' cleanup still
- * drops the schema and stops an owned cluster. A second signal exits at once.
+ * drops the schema and stops an owned cluster. A second signal exits without cleanup once the
+ * running command returns; a terminal's Ctrl-C also reaches that command and ends it.
  */
 let signalsReceived = 0
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

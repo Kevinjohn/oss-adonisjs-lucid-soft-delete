@@ -249,6 +249,8 @@ This log records implementation decisions made during and after the delivery of 
 
 ## 2026-12-04: Run the example app's tests only in the latest-peer consumer run
 
+Superseded by [2026-12-10](#2026-12-10-run-the-packed-consumer-per-peer-profile-on-sqlite-and-postgresql).
+
 - **Decision:** The example app's tests assert rows with `dbAssertions` from `@adonisjs/lucid/plugins/db`. The installed-consumer gate runs them only in its latest-peer mode; the minimum-peer mode drops `tests/` and `bin/test.ts` before compiling the app and skips `ace test`.
 - **Reason:** Lucid exports `./plugins/db` from 22.4.0; the minimum-peer mode installs the 22.0.0 floor. Raising the peer floor to run example tests would lock out users on 22.0 to 22.3. Owner decision (#363).
 - **Evidence:** `bin/helpers/consumer/consumer_app.ts`; the package's own suite still runs against the minimum peers in the `min-peers` job.
