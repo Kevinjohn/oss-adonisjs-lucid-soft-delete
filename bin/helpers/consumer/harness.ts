@@ -68,7 +68,9 @@ export function runCommand({
   const output = [result.stdout, result.stderr].filter(Boolean).join('')
   if (output) console.log(redact(output).trimEnd())
   // A terminal signal reaches the child too; record it before this run's handler is dispatched.
-  if (result.signal === 'SIGINT' || result.signal === 'SIGTERM') interruptedBy ??= result.signal
+  // Shell scripts that trap the signal exit with 128 plus its number instead.
+  if (result.signal === 'SIGINT' || result.status === 130) interruptedBy ??= 'SIGINT'
+  if (result.signal === 'SIGTERM' || result.status === 143) interruptedBy ??= 'SIGTERM'
   stopIfInterrupted()
   if (result.error || result.status !== 0) {
     throw new Error(
