@@ -2,7 +2,7 @@
 
 ## Source baseline and scope
 
-Source baseline for the last full catalogue refresh: [`12f3008589a27914d6d45e276a7e62980d15e246`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/12f3008589a27914d6d45e276a7e62980d15e246). Targeted safety-contract corrections in US-DEV-01, US-APP-01–07 and US-APP-09 were reviewed against [`ece4292ead23e7c44a2885de48110fcf0c87a2e0`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/ece4292ead23e7c44a2885de48110fcf0c87a2e0); they do not represent a new full catalogue refresh. The capability inventory covers the production package; the 13 existing Demo stories are reconciled as examples, not package capabilities. The catalogue also retains the account and group recovery journeys in the embedded examples.
+See the [reviewed source revision](README.md) for the release baseline. The production inventory covers the package’s exports and model behavior. The 13 Demo stories describe account lifecycle, group recovery and administrator journeys in the embedded examples. The [maintainer verification guide](../docs/maintainers/verification.md) describes the separate installed-consumer checks under floor and latest peer profiles on SQLite and PostgreSQL 16.
 
 ## Roles and product boundary
 
