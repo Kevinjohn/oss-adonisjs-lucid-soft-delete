@@ -2,14 +2,14 @@
 
 ## Source baseline and scope
 
-See the [reviewed source revision](README.md) for the release baseline. The production inventory covers the package’s exports and model behavior. The 13 Demo stories describe account lifecycle, group recovery and administrator journeys in the embedded examples. The [maintainer verification guide](../docs/maintainers/verification.md) describes the separate installed-consumer checks under floor and latest peer profiles on SQLite and PostgreSQL 16.
+See the [reviewed source revision](README.md) for the release baseline. The production inventory covers the package’s exports and model behavior. The 14 Demo stories describe account lifecycle, group recovery and administrator journeys in the embedded examples; US-DEMO-14 is the operator's trusted database procedure for enrolling or revoking starter administrators. The [maintainer verification guide](../docs/maintainers/verification.md) describes the separate installed-consumer checks under floor and latest peer profiles on SQLite and PostgreSQL 16.
 
 ## Roles and product boundary
 
 - **Application developer:** installs and configures the package, adds schema columns, and composes `withSoftDeletes` into a Lucid model.
 - **Application code:** invokes model or builder APIs inside the host application.
 - **Authenticated user and soft-delete administrator:** Demo-only roles in the starter apps; an administrator is an existing account enrolled by the operator with the `is_soft_delete_admin` database flag. Local package fixtures retain tests for native-auth behavior, including public-signup denial and administrator revocation.
-- **Application operator:** controls schema rollout and application operations.
+- **Application operator:** controls schema rollout and application operations. For starter administrator access, the operator uses the trusted database procedure in [US-DEMO-14](example-apps/us-demo-14-manage-soft-delete-administrators.md).
 
 These are integration contexts, not package-defined permission roles. The package exports a model mixin and query methods; it does not expose an end-user UI or implement application authentication, authorization, tenancy, retention or cascade policy.
 
