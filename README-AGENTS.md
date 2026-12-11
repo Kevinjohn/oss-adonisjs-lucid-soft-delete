@@ -13,7 +13,7 @@ Use peer dependencies `@adonisjs/core` 7, `@adonisjs/lucid` 22 and `luxon` `^3.0
 ## Install
 
 ```sh
-pnpm add https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/download/v0.9.2/kevinjohn-adonisjs-lucid-soft-delete-0.9.2.tgz luxon
+pnpm add https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/download/v0.9.3/kevinjohn-adonisjs-lucid-soft-delete-0.9.3.tgz luxon
 node ace configure @kevinjohn/adonisjs-lucid-soft-delete
 ```
 
