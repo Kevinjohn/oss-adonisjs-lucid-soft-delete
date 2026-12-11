@@ -35,8 +35,8 @@ export default class AddDeletedAtToUsers extends BaseSchema {
 
 ## 2. Model
 
-The v0.9.2 release exports `withSoftDeletes`; compose it into each soft-deletable model as shown
-below. The package's [getting-started guide](../docs/guide/getting-started.md) targets v0.9.2 and
+The v0.9.3 release exports `withSoftDeletes`; compose it into each soft-deletable model as shown
+below. The package's [getting-started guide](../docs/guide/getting-started.md) targets v0.9.3 and
 describes installation and migration.
 
 ```ts

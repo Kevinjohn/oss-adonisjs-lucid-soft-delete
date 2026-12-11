@@ -2,11 +2,11 @@
 
 ## Unreleased
 
-- Development only: `pnpm test:consumer` takes `--profile=floor|latest|all` and
-  `--database=sqlite|pg|all`, replacing `--compatibility`, and runs the packed package's
-  soft-delete tests on SQLite and PostgreSQL 16 at the peer floor and latest peers. The floor
-  installs Luxon 3.4.4, the lowest version Lucid 22 accepts, above this package's `^3.0.0` Luxon
-  peer. The published package is unchanged.
+## 0.9.3 - 2026-12-11
+
+- Development only: run the packed consumer tests on SQLite and PostgreSQL 16 with both the floor
+  and latest peer profiles. The floor installs Luxon 3.4.4, the lowest version Lucid 22 accepts,
+  above this package's `^3.0.0` Luxon peer. No runtime package behavior changed.
 
 ## 0.9.2 - 2026-12-07
 
