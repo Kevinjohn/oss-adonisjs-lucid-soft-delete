@@ -4,7 +4,7 @@ Application developer journeys for adding recoverable deletion to Lucid models a
 
 The catalogue records source-reviewed API availability; “Current” does not claim that a runtime journey was tested.
 
-Package and existing Demo story source baseline for the last full refresh: [`12f3008589a27914d6d45e276a7e62980d15e246`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/12f3008589a27914d6d45e276a7e62980d15e246). The targeted safety-contract corrections in US-DEV-01, US-APP-01–07 and US-APP-09 are reviewed against source [`ece4292ead23e7c44a2885de48110fcf0c87a2e0`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/ece4292ead23e7c44a2885de48110fcf0c87a2e0); this does not claim another full catalogue refresh. The capability inventory covers the production package. Demo stories describe example applications, not package features.
+Reviewed source: [`81363c15bfacbeab4c6b8bc30f47f15752871a66`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/81363c15bfacbeab4c6b8bc30f47f15752871a66) (`main`, package v0.9.2). This review reconciles the full baseline `12f3008` and the targeted safety-contract review at `ece4292`. The 14 package stories and 13 existing Demo stories retain their IDs and paths. The operator story is newly documented from the maintained starter setup procedure.
 
 ## Index
 
@@ -26,6 +26,7 @@ Package and existing Demo story source baseline for the last full refresh: [`12f
 | [US-DEMO-06 — Restore a recovery group in the example app](example-apps/us-demo-06-restore-recovery-group.md)                 | Restore a recovery group in the example app              | Application code          | Demo     |
 | [US-DEMO-07 — Purge selected rows from an invalidated recovery group](example-apps/us-demo-07-purge-recovery-group.md)        | Purge selected rows from an invalidated recovery group   | Application code          | Demo     |
 | [US-DEMO-13 — Invalidate a recovery group](example-apps/us-demo-13-invalidate-recovery-group.md)                              | Invalidate a recovery group                              | Application code          | Demo     |
+| [US-DEMO-14 — Grant or revoke starter administrator access](example-apps/us-demo-14-manage-soft-delete-administrators.md)     | Grant or revoke starter administrator access             | Application operator      | Demo     |
 | [US-APP-08 — Detect model support](integration/us-app-08-capability.md)                                                       | Detect model support                                     | Application developer     | Current  |
 | [US-APP-09 — Record the rows a bulk lifecycle write changed](integration/us-app-09-receipts.md)                               | Record the rows a bulk lifecycle write changed           | Application code          | Current  |
 | [US-APP-10 — Load related records in the intended read mode](integration/us-app-10-relations.md)                              | Load related records in the intended read mode           | Application developer     | Current  |

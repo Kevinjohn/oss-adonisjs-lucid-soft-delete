@@ -35,8 +35,9 @@ export default class AddDeletedAtToUsers extends BaseSchema {
 
 ## 2. Model
 
-These examples use the unreleased `withSoftDeletes` name. In an app using `v0.4.0`, use
-`SoftDeletes` in both the import and the `compose()` call.
+The v0.9.2 release exports `withSoftDeletes`; compose it into each soft-deletable model as shown
+below. The package's [getting-started guide](../docs/guide/getting-started.md) targets v0.9.2 and
+describes installation and migration.
 
 ```ts
 // app/models/user.ts
