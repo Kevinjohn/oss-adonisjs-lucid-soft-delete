@@ -62,6 +62,7 @@ function runReleaseCheck(root: string) {
       ...process.env,
       PATH: `${join(root, 'fake-bin')}:${process.env.PATH}`,
       GITHUB_REPOSITORY: 'example/release-check-fixture',
+      GITHUB_SHA: 'a'.repeat(40),
       GITHUB_OUTPUT: join(root, 'github-output'),
     },
   })
@@ -243,9 +244,11 @@ test.group('release check', () => {
       `pnpm add https://github.com/example/release-check-fixture/releases/download/v${version}/release-check.tgz`
     )
     assert.match(notes, /SHA-256: `[a-f0-9]{64}`/)
-    assert.deepEqual(
+    assert.match(
       await readFile(join(root, 'github-output'), 'utf8'),
-      `version=${version}\ntarball=release-check.tgz\n`
+      new RegExp(
+        `^version=${version}\\ntarball=release-check\.tgz\\nsha256=[a-f0-9]{64}\\ncommit=[a-f0-9]{40}\\nnotes_sha256=[a-f0-9]{64}\\n$`
+      )
     )
   })
 })
