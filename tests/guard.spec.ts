@@ -25,14 +25,6 @@ class ProtocolPost extends compose(BaseModel, withSoftDeletes) {
   @column() declare userId: number
 }
 
-class MissingDeletedAtPost extends BaseModel {
-  static table = 'posts'
-  static readonly [SOFT_DELETES] = true
-  static readonly [PROTOCOL] = PROTOCOL_VERSION
-  @column({ isPrimary: true }) declare id: number
-  @column() declare title: string
-}
-
 /** Stands in for a model composed by an older copy with another protocol version. */
 class OlderPost extends ProtocolPost {
   static table = 'posts'
@@ -196,6 +188,14 @@ test.group('Package version handshake', (group) => {
   test('lifecycle writes require deletedAt metadata before validating query shape', async ({
     assert,
   }) => {
+    class MissingDeletedAtPost extends BaseModel {
+      static table = 'posts'
+      static readonly [SOFT_DELETES] = true
+      static readonly [PROTOCOL] = PROTOCOL_VERSION
+      @column({ isPrimary: true }) declare id: number
+      @column() declare title: string
+    }
+
     const db = await createDatabase()
     await createTables(db)
     await seedPosts(db)
