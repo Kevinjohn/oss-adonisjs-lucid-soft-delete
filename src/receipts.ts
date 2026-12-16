@@ -71,7 +71,6 @@ export function assertReceiptSupported(query: Query): void {
     throw new E_BULK_RECEIPT_UNSUPPORTED('groupLimit or groupOrderBy clauses')
   }
   const flags = query as unknown as {
-    hasAggregates?: boolean
     hasGroupBy?: boolean
     hasUnion?: boolean
   }

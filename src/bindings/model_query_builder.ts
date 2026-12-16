@@ -34,13 +34,15 @@ function assertSoftDeleteModel(model: LucidModel) {
  */
 function assertLifecycleWriteSupported(query: ModelQueryBuilderContract<LucidModel>) {
   assertSoftDeleteModel(query.model)
-  if (!query.model.$getColumn('deletedAt')) throw new E_MODEL_SOFT_DELETE(query.model.name)
+  const deletedAt = query.model.$getColumn('deletedAt')
+  if (!deletedAt) throw new E_MODEL_SOFT_DELETE(query.model.name)
   const type = (query as unknown as { relation?: { type?: string } }).relation?.type
   if (type === 'manyToMany' || type === 'hasManyThrough') {
     throw new E_LIFECYCLE_WRITE_UNSUPPORTED(
       'many-to-many or has-many-through builders; query the related model by its IDs instead'
     )
   }
+  return deletedAt.columnName
 }
 
 /**
@@ -127,10 +129,9 @@ export function extendModelQueryBuilder(builder: any) {
 const macros = {
   async restore(this: ModelQueryBuilderContract<LucidModel>, options?: BulkReceiptOptions) {
     const receipt = requireValidReceiptMode(options)
-    assertLifecycleWriteSupported(this)
+    const column = assertLifecycleWriteSupported(this)
     if (receipt) assertReceiptSupported(this)
     else assertSupportedCountQuery(this)
-    const column = this.model.$getColumn('deletedAt')!.columnName
     const target = receipt ? this.clone() : this
     addScopeFilter(target, 'whereNotNull', qualifyColumnReference(target, { column }))
     const write = (query: ModelQueryBuilderContract<LucidModel>) => query.update({ [column]: null })
@@ -140,10 +141,9 @@ const macros = {
 
   async softDelete(this: ModelQueryBuilderContract<LucidModel>, options?: BulkReceiptOptions) {
     const receipt = requireValidReceiptMode(options)
-    assertLifecycleWriteSupported(this)
+    const column = assertLifecycleWriteSupported(this)
     if (receipt) assertReceiptSupported(this)
     else assertSupportedCountQuery(this)
-    const column = this.model.$getColumn('deletedAt')!.columnName
     if (getSoftDeletesMode(this) === 'only')
       return receipt ? { count: 0, ids: [], deletedAt: null } : 0
     const target = receipt ? this.clone() : this
@@ -158,10 +158,9 @@ const macros = {
 
   async forceDelete(this: ModelQueryBuilderContract<LucidModel>, options?: BulkReceiptOptions) {
     const receipt = requireValidReceiptMode(options)
-    assertLifecycleWriteSupported(this)
+    const column = assertLifecycleWriteSupported(this)
     if (receipt) assertReceiptSupported(this)
     const clearRelationLimit = !receipt && assertSupportedCountQuery(this)
-    const column = this.model.$getColumn('deletedAt')!.columnName
     const target = receipt || clearRelationLimit ? this.clone() : this
     if (clearRelationLimit) target.clearLimit()
     if (getSoftDeletesMode(target) === 'only') {
