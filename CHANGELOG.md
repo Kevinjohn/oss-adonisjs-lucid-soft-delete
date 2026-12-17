@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.9.5 - 2026-12-17
+
+- Limit declaration builds to package sources, refresh development tooling, and clarify rollback and bulk lifecycle guidance.
+
 ## 0.9.4 - 2026-12-16
 
 ### Fixed
