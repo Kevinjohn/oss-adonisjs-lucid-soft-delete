@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.9.5 - 2026-12-17
+
+- Development only: tighten release validation and current install references; no runtime behavior changed.
+
 ## 0.9.4 - 2026-12-16
 
 ### Fixed
