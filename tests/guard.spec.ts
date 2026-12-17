@@ -15,7 +15,7 @@ import { DateTime } from 'luxon'
 import { errors } from '../index.ts'
 import { extendModelQueryBuilder } from '../src/bindings/model_query_builder.ts'
 import { withSoftDeletes } from '../src/mixin.ts'
-import { hasSoftDeletes, PROTOCOL } from '../src/guard.ts'
+import { hasSoftDeletes, PROTOCOL, PROTOCOL_VERSION, SOFT_DELETES } from '../src/guard.ts'
 import { createDatabase, createTables } from './helpers.ts'
 
 class ProtocolPost extends compose(BaseModel, withSoftDeletes) {
@@ -183,5 +183,32 @@ test.group('Package version handshake', (group) => {
     assert.equal(await ProtocolPost.query().onlyTrashed().restore(), 2)
     assert.equal(await ProtocolPost.query().where('title', 'trashed').forceDelete(), 1)
     assert.deepEqual(await postStates(db), [['active', 'active']])
+  })
+
+  test('lifecycle writes require deletedAt metadata before validating query shape', async ({
+    assert,
+  }) => {
+    class MissingDeletedAtPost extends BaseModel {
+      static table = 'posts'
+      static readonly [SOFT_DELETES] = true
+      static readonly [PROTOCOL] = PROTOCOL_VERSION
+      @column({ isPrimary: true }) declare id: number
+      @column() declare title: string
+    }
+
+    const db = await createDatabase()
+    await createTables(db)
+    await seedPosts(db)
+
+    assert.isTrue(hasSoftDeletes(MissingDeletedAtPost))
+    await assert.rejects(
+      () => MissingDeletedAtPost.query().limit(1).softDelete(),
+      errors.E_MODEL_SOFT_DELETE
+    )
+
+    assert.deepEqual(await postStates(db), [
+      ['active', 'active'],
+      ['trashed', 'trashed'],
+    ])
   })
 })

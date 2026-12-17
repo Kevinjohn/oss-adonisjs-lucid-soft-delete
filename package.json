@@ -47,7 +47,7 @@
     "check": "node --import=@poppinss/ts-exec --enable-source-maps bin/check.ts",
     "check:changed": "node --import=@poppinss/ts-exec --enable-source-maps bin/check_changed.ts",
     "precompile": "pnpm lint",
-    "compile": "tsdown && tsc --emitDeclarationOnly --declaration",
+    "compile": "tsdown && tsc -p tsconfig.build.json --emitDeclarationOnly --declaration",
     "build": "pnpm compile",
     "release": "bash bin/release_check.sh",
     "docs:check": "node --import=@poppinss/ts-exec --enable-source-maps bin/docs_check.ts",
@@ -158,7 +158,6 @@
     "fixedExtension": false,
     "dts": false,
     "treeshake": false,
-    "sourcemaps": false,
     "target": "esnext"
   },
   "prettier": "@adonisjs/prettier-config",

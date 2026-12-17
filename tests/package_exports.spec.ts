@@ -7,7 +7,7 @@
  * file that was distributed with this source code.
  */
 
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { test } from '@japa/runner'
 
 test.group('Package exports', () => {
@@ -30,6 +30,11 @@ test.group('Package exports', () => {
   })
 
   if (!process.env.TEST_BUILT_EXPORTS) return
+
+  test('build excludes tests and tooling directories', async ({ assert }) => {
+    const entries = await readdir(new URL('../build/', import.meta.url))
+    for (const directory of ['tests', 'bin']) assert.notInclude(entries, directory)
+  })
 
   test('exports withSoftDeletes as the model mixin', async ({ assert }) => {
     const packageExports = await import('@kevinjohn/adonisjs-lucid-soft-delete')
