@@ -38,9 +38,9 @@ Scope: provider-installed builder macro through Lucid execution; route authoriza
 
 ```mermaid
 flowchart TD
-    A["Call forceDelete macro"] --> B["Validate options, model and relation"]
+    A["Call forceDelete macro"] --> B["Validate receipt options; assertLifecycleWriteSupported checks protocol, deletedAt mapping and relation"]
     B -->|Unsupported relation| U["Throw E_LIFECYCLE_WRITE_UNSUPPORTED"]
-    B -->|Invalid model or options| X["Throw before mutation"]
+    B -->|Invalid model, mapping or options| X["Throw before mutation"]
     B -->|Supported| C{"Receipt requested?"}
     C -->|Yes| D["assertReceiptSupported"] --> F{"Receipt shape supported?"}
     F -->|No| T["Throw receipt-specific error before mutation"]
