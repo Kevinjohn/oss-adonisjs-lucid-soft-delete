@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
+import { verifyInstalledCandidate, type CandidateArchive } from '../consumer_archive.ts'
 import { copyFixture } from './fixture.ts'
 import { runCommand } from './harness.ts'
 import { verifyAppPostgresSchema, verifyPostgresMigration, withPostgresSchema } from './postgres.ts'
@@ -68,7 +69,7 @@ async function verifyFloorPeers(appRoot: string) {
   }
 }
 
-async function inspectInstalledPackage(appRoot: string) {
+async function inspectInstalledPackage(appRoot: string, archive: CandidateArchive) {
   const packageRoot = join(appRoot, 'node_modules', packageName)
   const installedPath = await realpath(packageRoot)
   const appModules = await realpath(join(appRoot, 'node_modules'))
@@ -77,6 +78,7 @@ async function inspectInstalledPackage(appRoot: string) {
     installedPath.startsWith(`${appModules}${sep}`),
     `Installed package resolves outside the temporary consumer: ${installedPath}`
   )
+  await verifyInstalledCandidate(archive, installedPath)
   assert.ok(
     !installedPath.startsWith(`${sourceRoot}${sep}`),
     `Installed package resolves to repository source: ${installedPath}`
@@ -276,13 +278,13 @@ async function verifyDatabase(appRoot: string, selected: Database) {
 }
 
 /** Exercise the packed package as a dependency of a separate AdonisJS application. */
-export async function runConsumerApp(archive: string, profile: Profile) {
+export async function runConsumerApp(archive: CandidateArchive, profile: Profile) {
   const appRoot = join(tempRoot, profile)
   await copyFixture(fixtureRoot, appRoot)
   if (profile === 'floor') await dropDatabaseAssertions(appRoot)
-  await installPackedPackage(appRoot, archive, profile)
+  await installPackedPackage(appRoot, archive.path, profile)
   if (profile === 'floor') await verifyFloorPeers(appRoot)
-  const installed = await inspectInstalledPackage(appRoot)
+  const installed = await inspectInstalledPackage(appRoot, archive)
   const environment = readConsumerEnvironment(appRoot, 'sqlite')
   await verifyPublicApi(appRoot, environment)
   await configureTwice(appRoot, environment)

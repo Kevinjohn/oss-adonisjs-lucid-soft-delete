@@ -10,8 +10,14 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { mkdir, readdir, rm } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import {
+  suppliedCandidateArchive,
+  writeConsumerEvidence,
+  type CandidateArchive,
+} from './helpers/consumer_archive.ts'
 import { runConsumerApp } from './helpers/consumer/consumer_app.ts'
 import { interruptionExitCode, runCommand } from './helpers/consumer/harness.ts'
 import { startManagedPostgres } from './helpers/consumer/managed_postgres.ts'
@@ -23,7 +29,13 @@ import {
   tempRoot,
 } from './helpers/consumer/settings.ts'
 
-async function packCandidate() {
+async function packCandidate(): Promise<CandidateArchive> {
+  const sourceManifest = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8')) as {
+    name: string
+    version: string
+  }
+  const supplied = await suppliedCandidateArchive(sourceManifest.name, sourceManifest.version)
+  if (supplied) return supplied
   runCommand({ command: 'pnpm', args: ['build'], cwd: repoRoot })
   const destination = join(tempRoot, 'package')
   await mkdir(destination)
@@ -33,7 +45,15 @@ async function packCandidate() {
   if (archives.length !== 1) {
     throw new Error(`Expected one packed package archive; found ${archives.length}`)
   }
-  return join(destination, archives[0])
+  const path = join(destination, archives[0])
+  return {
+    path,
+    sha256: createHash('sha256')
+      .update(await readFile(path))
+      .digest('hex'),
+    name: sourceManifest.name,
+    version: sourceManifest.version,
+  }
 }
 
 const postgres = { owned: false }
@@ -58,6 +78,7 @@ try {
     console.log(`\nInstalled-consumer gate passed (${profile}: ${databases.join(', ')})`)
     console.log(`Installed package: ${result.installedPath}`)
     console.log(`Installed version: ${result.version}`)
+    await writeConsumerEvidence(archive, profile, databases[0] ?? '')
   }
   await rm(tempRoot, { recursive: true, force: true })
 } catch (error) {
