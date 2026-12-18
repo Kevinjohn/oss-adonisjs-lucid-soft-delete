@@ -184,7 +184,7 @@ const record = await Record.query().withTrashed().where('id', recordId).firstOrF
 await record.restore()
 ```
 
-If the instance was never saved, persist it before a lifecycle operation where that makes sense. If it was force-deleted, do not call `refresh()` on that instance: a refresh cannot recover a row that no longer exists. If the database row still exists because the physical delete was rolled back, discard the stale instance and fetch a new one with `withTrashed()` after the rollback.
+If the instance was never saved, persist it before a lifecycle operation where that makes sense. Lucid rejects `refresh()` on a retained instance marked physically deleted, even after an outer rollback restores the row. Discard the instance and fetch a new one with `withTrashed()` after rollback.
 
 **Expected result:** A persisted trashed instance with `deletedAt` loaded restores and becomes active. Active instances return unchanged. Invalid states continue to reject instead of guessing.
 

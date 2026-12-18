@@ -58,10 +58,10 @@ const SPEC_BY_INPUT: [RegExp, string[]][] = [
 ]
 /** The consumer gate, its fixture, and every source/configuration input it packs. */
 const CONSUMER =
-  /^(bin\/helpers\/consumer|examples\/app|src|providers)\/|^bin\/test_consumer\.ts$|^(index|configure)\.ts$|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.json)$/
+  /^(bin\/helpers\/consumer|examples\/app|src|providers)\/|^bin\/test_consumer\.ts$|^(index|configure)\.ts$|^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig(?:\.build)?\.json)$/
 /** Inputs whose package export shape is asserted against the compiled package. */
 const BUILT_EXPORTS =
-  /^(index\.ts|src\/types(\.ts$|\/)|src\/(receipts|mixin)\.ts|tests\/declarations\.spec\.ts$)/
+  /^(tsconfig\.build\.json$|index\.ts|src\/types(\.ts$|\/)|src\/(receipts|mixin)\.ts|tests\/declarations\.spec\.ts$)/
 
 /**
  * Map changed files to the checks they can affect. `staticOnly` keeps changed spec files but

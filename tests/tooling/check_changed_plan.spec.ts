@@ -117,6 +117,7 @@ test.group('check:changed plan', () => {
         'pnpm-lock.yaml',
         'pnpm-workspace.yaml',
         'tsconfig.json',
+        'tsconfig.build.json',
       ])
       .run(({ assert }, path) => {
         assert.isTrue(planChecks([{ path, deleted }]).consumer)
@@ -222,6 +223,7 @@ test.group('check:changed plan', () => {
       'src/receipts.ts',
       'src/mixin.ts',
       'tests/declarations.spec.ts',
+      'tsconfig.build.json',
     ])
     .run(({ assert }, path) => {
       const plan = planChecks(changed(path))

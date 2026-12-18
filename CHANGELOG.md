@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.9.5 - 2026-12-17
+
+- Limit declaration builds to package sources, refresh development tooling, and clarify rollback and bulk lifecycle guidance.
+
+## 0.9.4 - 2026-12-16
+
+### Fixed
+
+- Exclude six TypeScript declaration files for example migrations from the release archive.
+  The public API and runtime behavior are unchanged.
+
 ## 0.9.3 - 2026-12-11
 
 - Development only: run the packed consumer tests on SQLite and PostgreSQL 16 with both the floor

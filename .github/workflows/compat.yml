@@ -56,6 +56,7 @@ jobs:
             }')
           pnpm add -D $PEERS
           pnpm list --depth 0 $(echo $PEERS | sed 's/@[^ @]*\( \|$\)/ /g')
+      - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
 
@@ -102,6 +103,7 @@ jobs:
               process.stdout.write(n+" ");
             }')
           pnpm update $PEER_NAMES
+      - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
 

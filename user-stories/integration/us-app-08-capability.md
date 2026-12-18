@@ -12,7 +12,7 @@ As an application developer, I want to identify participating models so shared s
 ## Acceptance criteria
 
 - The type guard tests the SOFT_DELETES symbol for exactly true. A deletedAt column alone does not qualify.
-- Null, primitives and unmarked models return false. A true result adds the marker to the existing type. A known Lucid constructor narrows to `SoftDeletesModel`, defined in the package’s shared types module. An unknown value gains only the marker. An object carrying the marker also returns true, including an inherited marker. Establish the Lucid constructor contract separately before invoking model operations.
+- Null, primitives and unmarked models return false. A true result adds the marker to the existing type. A known Lucid constructor narrows to `SoftDeletesModel`, defined in the package’s shared types module. An unknown value gains only the marker. An object carrying the marker also returns true, including an inherited marker. Establish the Lucid constructor contract separately before invoking model operations. Bulk writes require the model’s mapped `deletedAt` column and enforce the package protocol separately.
 
 ## User flow
 

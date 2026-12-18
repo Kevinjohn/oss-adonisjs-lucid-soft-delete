@@ -59,11 +59,12 @@ export function qualifyColumnReference(
     queryContext,
   }: ColumnReferenceOptions
 ): string | RawBuilderContract {
+  if (!tableReference.includes('.')) return `${tableReference}.${column}`
   const knexQuery = query.knexQuery as unknown as KnexBuilderLike
   const queryTable = (query.knexQuery as unknown as { _single?: { table?: unknown } })._single
     ?.table
   const isTableAlias = isLiteralAlias || parseTableAlias(queryTable) === tableReference
-  if (!tableReference.includes('.') || !isTableAlias) return `${tableReference}.${column}`
+  if (!isTableAlias) return `${tableReference}.${column}`
 
   const knexClient = knexQuery.client
   const context = queryContext ?? knexQuery.queryContext()
