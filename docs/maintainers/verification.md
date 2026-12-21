@@ -82,7 +82,7 @@ read `performance_schema.data_lock_waits` and `performance_schema.threads`. Perf
 must be enabled and the test account needs `SELECT` access to those tables. The transactions
 tests also create and drop `lucid_soft_delete_second`.
 
-See [Contributing](../../CONTRIBUTING.md) for the installed-package gate and pull-request checks.
+See [Contributing](../../.github/CONTRIBUTING.md) for the installed-package gate and pull-request checks.
 
 ## Dependency audit assessment — 2026-11-05
 

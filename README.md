@@ -102,8 +102,8 @@ export async function demonstrateRecovery(email: string) {
   map.
 - **Runnable examples**: used across all four apps in
   [Starter Examples](https://github.com/Kevinjohn/oss-adonisjs-starter-examples/tree/v0.21.0/apps).
-- **Project files**: [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md),
-  [SECURITY.md](SECURITY.md).
+- **Project files**: [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](.github/CONTRIBUTING.md),
+  [SECURITY.md](.github/SECURITY.md).
 
 ## Tested against
 

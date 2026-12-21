@@ -83,7 +83,7 @@ a cluster the run starts and stops with `bin/pg.sh`, and refuses one that is alr
 variables to use your own PostgreSQL 16 server. It requires network access for fixture dependencies. The fixture supplies the host's Assembler dependency for configure;
 it is not a runtime dependency of the library.
 
-The [Tested against table](README-AGENTS.md#tested-against) mirrors `.github/workflows/checks.yml`
+The [Tested against table](../README-AGENTS.md#tested-against) mirrors `.github/workflows/checks.yml`
 and `.github/workflows/compat.yml`. Update the table when changing those checks.
 
 ## Code layout
@@ -96,8 +96,6 @@ and `.github/workflows/compat.yml`. Update the table when changing those checks.
 - `examples/` contains the application used by the packed-consumer check.
 - `docs/` contains the guides, recipes, reference and maintainer notes.
 
-[AGENTS.md](AGENTS.md) describes the file-size and file-splitting rules the codebase follows.
-
 ## Planning files
 
 Private plans, PRDs and review notes live in a gitignored `plans/` directory, or as `PLAN*.md` and
@@ -109,14 +107,14 @@ landed. Reference material for contributors goes in `docs/maintainers/` instead.
 - Keep each pull request to one issue.
 - Add or update tests. A bug fix should include a test that fails without the fix.
 - Update the relevant page in `docs/` and add a line under `## Unreleased` in
-  [CHANGELOG.md](CHANGELOG.md) when behavior visible to users changes.
+  [CHANGELOG.md](../CHANGELOG.md) when behavior visible to users changes.
 - Write commit messages in the imperative mood, describing the change.
 
 ## Repository-specific
 
 ### Lucid internals
 
-The query scope relies on a few Lucid 22 internals. [docs/maintainers/internals.md](docs/maintainers/internals.md)
+The query scope relies on a few Lucid 22 internals. [docs/maintainers/internals.md](../docs/maintainers/internals.md)
 names each one, where it lives in Lucid, and the tests that cover it. Check them when upgrading Lucid.
 
 ### Documentation examples
@@ -138,7 +136,3 @@ code in the guide. Update the source and expected results together when changing
 The supported MySQL version is 8.4. Lock-wait receipt tests query Performance Schema tables and
 need `SELECT` access; named-connection tests create and drop unique secondary databases. Confirm those
 test-only prerequisites with the database administrator when using a restricted account.
-
-## Code of conduct
-
-Everyone taking part in this project follows the [code of conduct](CODE_OF_CONDUCT.md).
