@@ -14,5 +14,5 @@ and the query boundaries that keep soft deleted rows out of normal model reads.
 ## Project information
 
 - [Maintainer guide](maintainers/README.md)
-- [Security policy](../SECURITY.md)
-- [Contributing](../CONTRIBUTING.md)
+- [Security policy](../.github/SECURITY.md)
+- [Contributing](../.github/CONTRIBUTING.md)

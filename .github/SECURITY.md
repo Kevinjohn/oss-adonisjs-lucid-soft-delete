@@ -35,5 +35,5 @@ None yet.
 
 ## Dependency assessment
 
-See the dated [dependency audit assessment](docs/maintainers/verification.md#dependency-audit-assessment--2026-11-05)
+See the dated [dependency audit assessment](../docs/maintainers/verification.md#dependency-audit-assessment--2026-11-05)
 for graph scope, retained advisories and follow-up boundaries.

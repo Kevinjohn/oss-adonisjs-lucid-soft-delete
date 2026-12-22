@@ -66,7 +66,6 @@ test.group('check:changed plan', () => {
     .with([
       'docs/guide.md',
       'docs/.vitepress/config.mts',
-      '.vitepress/config.ts',
       'typedoc.json',
       'package.json',
       'pnpm-lock.yaml',
