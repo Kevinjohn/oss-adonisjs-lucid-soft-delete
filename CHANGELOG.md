@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+## 0.9.6 - 2026-12-24
+
 - Require Node.js 24.11.1 or later.
+- State the exact Node.js floor in the setup, example and contributor guides.
+- Stop shipping `SECURITY.md` in the archive. The security policy is now at `.github/SECURITY.md` in the repository.
 
 ## 0.9.5 - 2026-12-17
 

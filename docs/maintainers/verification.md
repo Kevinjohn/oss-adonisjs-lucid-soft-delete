@@ -1,6 +1,6 @@
 # Verification
 
-Use Node.js 24 and pnpm 11. From the repository root, run the standard checks:
+Use Node.js 24 (24.11.1 or later) and pnpm 11. From the repository root, run the standard checks:
 
 ```sh
 pnpm format:check

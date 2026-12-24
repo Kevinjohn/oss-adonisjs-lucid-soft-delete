@@ -35,8 +35,8 @@ export default class AddDeletedAtToUsers extends BaseSchema {
 
 ## 2. Model
 
-The v0.9.5 release exports `withSoftDeletes`; compose it into each soft-deletable model as shown
-below. The package's [getting-started guide](../docs/guide/getting-started.md) targets v0.9.5 and
+The v0.9.6 release exports `withSoftDeletes`; compose it into each soft-deletable model as shown
+below. The package's [getting-started guide](../docs/guide/getting-started.md) targets v0.9.6 and
 describes installation and migration.
 
 ```ts
@@ -157,7 +157,7 @@ rolled-back cases.
 
 ## Installed lifecycle evidence
 
-From the repository root, run `pnpm test:consumer` with Node 24 and pnpm 11. It packs the
+From the repository root, run `pnpm test:consumer` with Node.js 24 (24.11.1 or later) and pnpm 11. It packs the
 package, installs it into a clean fixture app with the lowest and the latest supported peers,
 migrates SQLite and PostgreSQL 16, typechecks, builds, and runs the consumer suite. The latest-peer
 run includes `examples/app/tests/lifecycle.spec.ts`.
