@@ -157,7 +157,7 @@ rolled-back cases.
 
 ## Installed lifecycle evidence
 
-From the repository root, run `pnpm test:consumer` with Node 24 and pnpm 11. It packs the
+From the repository root, run `pnpm test:consumer` with Node.js 24 (24.11.1 or later) and pnpm 11. It packs the
 package, installs it into a clean fixture app with the lowest and the latest supported peers,
 migrates SQLite and PostgreSQL 16, typechecks, builds, and runs the consumer suite. The latest-peer
 run includes `examples/app/tests/lifecycle.spec.ts`.

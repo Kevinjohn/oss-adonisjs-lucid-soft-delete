@@ -981,7 +981,7 @@ The installed-consumer
 [`group_recovery.spec.ts`](../../examples/app/tests/group_recovery.spec.ts) imports these exact
 operations and compares persisted row, group and association state across success, stale cleanup
 and rollback. Run `pnpm docs:check` and `pnpm test:consumer --profile=latest` from the repository
-root with Node 24 and pnpm 11.
+root with Node.js 24 (24.11.1 or later) and pnpm 11.
 This recipe composes the package's lifecycle APIs; use `{ receipt: true }` when a batch must record the exact rows it changed.
 
 ## Choose a unique index that allows reuse

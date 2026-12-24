@@ -6,7 +6,7 @@ through create, hide, list, restore, and permanent purge. No installed release i
 
 ## Prerequisites and source checkout
 
-Use Git, Node.js 24, pnpm 11, and a C/C++ toolchain supported by `better-sqlite3`. Work in a
+Use Git, Node.js 24 (24.11.1 or later), pnpm 11, and a C/C++ toolchain supported by `better-sqlite3`. Work in a
 disposable directory: the walkthrough writes an `.env` file and SQLite database under the checkout.
 Run this block from that empty directory. It checks out the [`v0.9.5` release tag](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/tree/v0.9.5), so the source, service, migrations and companion tests match that release:
 

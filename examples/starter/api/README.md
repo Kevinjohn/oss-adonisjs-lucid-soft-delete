@@ -33,7 +33,7 @@ run on SQLite only; the bound comes from the column type, not from a PostgreSQL 
 
 ## Install and run
 
-Use Node 24 and pnpm. From the Lucid Soft Delete repository root:
+Use Node.js 24 (24.11.1 or later) and pnpm. From the Lucid Soft Delete repository root:
 
 ```sh
 pnpm install --frozen-lockfile
