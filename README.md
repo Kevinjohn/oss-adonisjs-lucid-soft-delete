@@ -2,7 +2,7 @@
 
 [![checks](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/actions/workflows/checks.yml)
 [![coverage](https://codecov.io/gh/Kevinjohn/oss-adonisjs-lucid-soft-delete/branch/main/graph/badge.svg)](https://app.codecov.io/gh/Kevinjohn/oss-adonisjs-lucid-soft-delete)
-[![Node.js 24+](https://img.shields.io/badge/node-%3E%3D24-339933)](package.json)
+[![Node.js 24.11.1+](https://img.shields.io/badge/node-%3E%3D24.11.1-339933)](package.json)
 [![AdonisJS 7](https://img.shields.io/badge/AdonisJS-7-5a45ff)](https://adonisjs.com)
 
 > Pre-release (`0.9.5`). Installed from GitHub releases; not published to npm.
@@ -36,7 +36,7 @@ lifecycle methods for bulk changes.
 
 ## Install
 
-Requires Node.js 24+, AdonisJS 7, Lucid 22 and Luxon 3.x. This package's Luxon peer is `^3.0.0`.
+Requires Node.js 24.11.1+, AdonisJS 7, Lucid 22 and Luxon 3.x. This package's Luxon peer is `^3.0.0`.
 Lucid 22 requires `^3.4.4` in a compatible host. The optional TypeScript peer range is
 `^5.9.3 || ^6.0.3`. Install `@types/luxon` when using TypeScript
 ([0.9.5 release notes](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/releases/tag/v0.9.5)):

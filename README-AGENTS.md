@@ -4,7 +4,7 @@ Use this package when an AdonisJS 7 application uses Lucid 22 models and needs r
 
 ## Fit check
 
-Requires Node.js 24+, AdonisJS 7 and Lucid 22; supported test databases are SQLite, PostgreSQL 16 and MySQL 8.4. The application owns authorization, deletion policy, tenant filters, retention and cascades. Each soft-deletable table needs a nullable `deleted_at` column mapped by the model's `deletedAt` property.
+Requires Node.js 24.11.1+, AdonisJS 7 and Lucid 22; supported test databases are SQLite, PostgreSQL 16 and MySQL 8.4. The application owns authorization, deletion policy, tenant filters, retention and cascades. Each soft-deletable table needs a nullable `deleted_at` column mapped by the model's `deletedAt` property.
 
 ## Requirements
 
