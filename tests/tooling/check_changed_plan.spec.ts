@@ -65,7 +65,7 @@ test.group('check:changed plan', () => {
   test('documentation inputs select a build in static mode, including deletions')
     .with([
       'docs/guide.md',
-      'docs/.vitepress/config.mts',
+      'docs/astro.config.mjs',
       'typedoc.json',
       'package.json',
       'pnpm-lock.yaml',

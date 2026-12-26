@@ -95,7 +95,7 @@ export async function demonstrateRecovery(email: string) {
 
 ## Where to go next
 
-- **Docs site**: [kevinjohn.github.io/oss-adonisjs-lucid-soft-delete](https://kevinjohn.github.io/oss-adonisjs-lucid-soft-delete/) ([getting started](docs/guide/getting-started.md), [recipes](docs/recipes/index.md), [API reference](docs/reference/README.md), [scope contract](docs/reference/scope-contract.md), [troubleshooting](docs/guide/troubleshooting.md)).
+- **Searchable docs**: [kevinjohn.github.io/oss-adonisjs-lucid-soft-delete](https://kevinjohn.github.io/oss-adonisjs-lucid-soft-delete/) ([getting started](docs/guide/getting-started.md), [recipes](docs/recipes/index.md), [API reference](docs/reference/README.md), [scope contract](docs/reference/scope-contract.md), [troubleshooting](docs/guide/troubleshooting.md)).
 - **User stories**: [user-stories/README.md](user-stories/README.md) — source-reviewed query
   scopes, lifecycle hooks, batch operations and Mermaid diagrams.
 - **Coding agents**: [README-AGENTS.md](README-AGENTS.md) — package invariants, contracts and source
