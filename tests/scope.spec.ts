@@ -13,7 +13,7 @@ import { test } from '@japa/runner'
 import { errors, withSoftDeletes } from '../index.ts'
 import { extendModelQueryBuilder } from '../src/bindings/model_query_builder.ts'
 import { applySubQueryScope } from '../src/scope.ts'
-import { createDatabase, createTables, dbClient } from './helpers.ts'
+import { createDatabase, createTables } from './helpers.ts'
 import { RelationPost, RelationUser } from './helpers/models.ts'
 
 class User extends compose(BaseModel, withSoftDeletes) {
@@ -97,7 +97,7 @@ test.group('Read scope', (group) => {
       trashed.map((row) => row.username),
       ['view-trashed']
     )
-  }).skip(dbClient !== 'sqlite', 'SQLite view regression')
+  }).tags(['@sqlite'])
 
   test('follows the last alias when a builder replaces its FROM', async ({ assert }) => {
     const db = await createDatabase()

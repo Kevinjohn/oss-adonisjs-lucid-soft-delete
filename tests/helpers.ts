@@ -67,6 +67,9 @@ export async function createDatabase(onQuery?: (event: { sql: string }) => void)
             port: Number(process.env.DB_PORT || 3306),
             user: process.env.DB_USER || 'root',
             password: process.env.DB_PASSWORD,
+            ...(process.env.MYSQL_TEST_PUBLIC_KEY && {
+              serverPublicKey: process.env.MYSQL_TEST_PUBLIC_KEY,
+            }),
             database: process.env.DB_DATABASE || 'package_test',
           },
         },

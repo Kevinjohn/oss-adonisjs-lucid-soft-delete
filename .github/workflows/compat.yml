@@ -181,20 +181,17 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Grant the test user the database and Performance Schema access the suite needs
+      - name: Provision the test user and pin the local MySQL service key
+        env:
+          MYSQL_PWD: root
         run: |
-          node --input-type=module <<'NODE'
-          import mysql from 'mysql2/promise'
-          const connection = await mysql.createConnection({
-            host: '127.0.0.1',
-            user: 'root',
-            password: 'root',
-          })
-          try {
-            await connection.query("GRANT ALL PRIVILEGES ON *.* TO 'postgres'@'%'")
-            await connection.query("GRANT SELECT ON performance_schema.* TO 'postgres'@'%'")
-          } finally {
-            await connection.end()
-          }
-          NODE
+          key=$(mysql --host="$DB_HOST" --port="$DB_PORT" --user=root --ssl-mode=REQUIRED --batch --raw --skip-column-names <<'SQL'
+            GRANT ALL PRIVILEGES ON *.* TO 'postgres'@'%';
+            GRANT SELECT ON performance_schema.* TO 'postgres'@'%';
+            SELECT VARIABLE_VALUE FROM performance_schema.global_status
+              WHERE VARIABLE_NAME = 'Caching_sha2_password_rsa_public_key';
+          SQL
+          )
+          test -n "$key"
+          printf 'MYSQL_TEST_PUBLIC_KEY<<PEM\n%s\nPEM\n' "$key" >> "$GITHUB_ENV"
       - run: pnpm test:mysql
