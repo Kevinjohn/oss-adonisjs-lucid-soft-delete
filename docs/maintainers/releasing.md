@@ -13,8 +13,8 @@ apply this format prospectively rather than rewriting history for style.
 4. Before dispatching `release`, run Code Conventions `release-readiness.yml` on `main`. Set
    `candidates` to `oss-adonisjs-lucid-soft-delete`, or to the comma-separated repository slugs for
    the complete release set. Use optional `proposals` for unpublished consumers. Wait for success.
-   This repository needs a `RELEASE_EVIDENCE_READ` secret containing a token with Actions:read
-   access to Code Conventions only.
+   No cross-repository secret is needed; the gate fetches and verifies the public
+   build-provenance-attested evidence bundle automatically.
 5. Run Actions → release → Run workflow on `main` and set the required numeric `readiness_run`
    input to the successful readiness run ID.
 
