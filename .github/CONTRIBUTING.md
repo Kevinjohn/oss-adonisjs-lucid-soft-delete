@@ -49,6 +49,7 @@ Run the repository scripts, not the bare tools:
 | `pnpm lint`                 | Runs ESLint with the AdonisJS config                                      |
 | `pnpm docs:check`           | Checks local Markdown links, headings and source markers                  |
 | `pnpm docs:build`           | Builds generated API references and the documentation site                |
+| `pnpm docs:preview`         | Serves the built site locally with search enabled.                        |
 | `pnpm typecheck`            | Runs TypeScript without emitting                                          |
 | `pnpm build`                | Compiles the package to `build/`                                          |
 | `pnpm quick:test`           | Runs the Japa suite against SQLite                                        |

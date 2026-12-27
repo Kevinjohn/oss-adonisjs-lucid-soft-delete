@@ -128,9 +128,8 @@ not an additional occurrence in this assessment. The root's glob 13 and minimatc
   infer that a replacement preserves behavior from an audit count.
 - Reassess supported ESLint, TypeDoc, ts-morph and coverage parent releases when
   they adopt patched minimatch/glob versions; test their actual file selection.
-- Reconsider VitePress only when a compatible stable security path is available or
-  a future toolchain migration is separately chosen. Keep development servers
-  restricted to trusted environments and review the linked advisory conditions.
+- Astro Starlight has replaced the VitePress dependency recorded in this snapshot.
+  Review the current lockfile before applying these findings to a new release.
 
 This register creates no upstream issue, subscription or scheduled monitoring.
 Refresh the installed consumer graph and advisory facts before a future release;
