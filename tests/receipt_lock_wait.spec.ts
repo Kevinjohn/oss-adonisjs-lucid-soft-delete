@@ -255,6 +255,6 @@ for (const phase of ['observer response', 'BEGIN', 'COMMIT', 'ROLLBACK'] as cons
       await owner.close()
     }
   })
-    .skip(dbClient === 'sqlite', 'requires server driver')
+    .tags(['@row-locks'])
     .timeout(3_000)
 }

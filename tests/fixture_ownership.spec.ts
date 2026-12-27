@@ -1,9 +1,8 @@
 import { getActiveTest, test } from '@japa/runner'
-import { acquireOwnedNamespace, createDatabase, createTables, dbClient } from './helpers.ts'
+import { acquireOwnedNamespace, createDatabase, createTables } from './helpers.ts'
 
 test.group('fixture ownership', () => {
   test('a users collision leaves existing tables intact', async ({ assert }) => {
-    if (dbClient !== 'sqlite') return
     const db = await createDatabase()
     await db.connection().schema.createTable('users', (table) => table.increments())
     await db.connection().schema.createTable('roles', (table) => table.increments())
@@ -13,10 +12,9 @@ test.group('fixture ownership', () => {
       assert.isTrue(await db.connection().schema.hasTable('roles'))
     })
     await assert.rejects(() => createTables(db), /users.*already exists/)
-  })
+  }).tags(['@sqlite'])
 
   test('a later collision disposes only earlier acquired tables', async ({ assert }) => {
-    if (dbClient !== 'sqlite') return
     const db = await createDatabase()
     await db.connection().schema.createTable('industries', (table) => table.increments())
 
@@ -25,7 +23,7 @@ test.group('fixture ownership', () => {
       assert.isTrue(await db.connection().schema.hasTable('industries'))
     })
     await assert.rejects(() => createTables(db), /industries.*already exists/)
-  })
+  }).tags(['@sqlite'])
 
   test('a secondary CREATE collision never claims an existing namespace', async ({ assert }) => {
     const namespaces = new Set(['existing'])

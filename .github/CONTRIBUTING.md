@@ -68,7 +68,10 @@ and `performance_schema.threads`, so Performance Schema must be enabled and the 
 `SELECT` access to those tables. The named-connection tests create and drop a uniquely named
 secondary database; the test account needs `CREATE DATABASE` and `DROP DATABASE` privileges.
 
-The test runner fails when no selected test executes. Skipped and TODO tests do not count; expected failures count as executed. A suite can still include skipped tests when other tests run.
+The test runner fails if no test executes or if any selected test is skipped or marked TODO.
+Expected failures count as executed. Tag database-specific cases with `@sqlite`, `@pg`, `@mysql`,
+`@not-pg` or `@row-locks` so the runner selects them on the appropriate engines. Untagged tests
+run on every engine.
 
 `pnpm test` runs the SQLite suite under c8 after linting. CI also runs the suite on PostgreSQL 16
 and MySQL 8.4, and tests the minimum and latest supported peer versions. The packed consumer gate

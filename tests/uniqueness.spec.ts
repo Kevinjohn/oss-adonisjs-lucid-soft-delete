@@ -75,7 +75,7 @@ test.group('PostgreSQL partial unique indexes', (group) => {
 
     assert.notEqual(replacement.id, previous.id)
     assert.isFalse(replacement.trashed)
-  }).skip(process.env.DB_CLIENT !== 'pg', 'PostgreSQL partial unique index test')
+  }).tags(['@pg'])
 
   test('rejects restoring a row when a newer active row uses its value', async ({ assert }) => {
     const db = await createDatabase()
@@ -112,7 +112,7 @@ test.group('PostgreSQL partial unique indexes', (group) => {
     const restored = await RestorableRecord.findOrFail(previous.id)
     assert.equal(restored.id, previous.id)
     assert.isNull(await RestorableRecord.find(replacement.id))
-  }).skip(process.env.DB_CLIENT !== 'pg', 'PostgreSQL partial unique index test')
+  }).tags(['@pg'])
   test('propagates a transactional restore conflict and rolls back the aborted transaction', async ({
     assert,
     cleanup,
@@ -154,5 +154,5 @@ test.group('PostgreSQL partial unique indexes', (group) => {
     assert.equal(rows[0].deletedAt!.toMillis(), previous.deletedAt!.toMillis())
     assert.isFalse(rows[1].trashed)
     assert.isTrue(record.trashed)
-  }).skip(process.env.DB_CLIENT !== 'pg', 'PostgreSQL aborted transaction test')
+  }).tags(['@pg'])
 })

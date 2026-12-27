@@ -336,7 +336,7 @@ test.group('Published cookbook recipes', (group) => {
       { label: 'unrelated-owner', label_other: 'third', deleted_at: null },
       1
     )
-  }).skip(env.get('DB_CLIENT') !== 'better-sqlite3', 'SQLite trigger-based unique violation test')
+  }).tags(['@sqlite'])
 
   test('does not recover when restore succeeds without changing the row', async ({
     assert,

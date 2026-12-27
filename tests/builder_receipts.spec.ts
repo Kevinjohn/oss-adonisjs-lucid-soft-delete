@@ -328,7 +328,6 @@ test.group('Builder receipts', (group) => {
   })
 
   test('binary primary keys retain their driver representation in receipts', async ({ assert }) => {
-    if (dbClient !== 'sqlite') return
     const db = await createDatabase()
     await db.connection().schema.createTable('binary_keys', (table) => {
       table.binary('id').primary()
@@ -342,7 +341,7 @@ test.group('Builder receipts', (group) => {
     assert.isTrue(Buffer.isBuffer(receipt.ids[0]))
     assert.deepEqual(receipt.ids[0], key)
     await trx.rollback()
-  })
+  }).tags(['@sqlite'])
 
   test('renamed deletedAt column and bypassed prepare', async ({ assert }) => {
     const db = await createDatabase()
@@ -401,7 +400,7 @@ test.group('Builder receipts', (group) => {
     assert.equal(receipt.count, 2)
     assert.sameMembers(receipt.ids, [rows[0].id, rows[1].id])
     await trx.rollback()
-  }).skip(dbClient === 'pg', 'single-statement RETURNING path')
+  }).tags(['@not-pg'])
 
   test('reused, cloned and mode-switched builders', async ({ assert }) => {
     const db = await createDatabase()
@@ -826,7 +825,7 @@ test.group('Builder receipts', (group) => {
     assert.equal((caught as errors.BulkReceiptDivergedException).actual, 0)
     await trx.rollback()
     assert.lengthOf(await db.from('users').whereNull('deleted_at'), 2)
-  }).skip(dbClient === 'pg', 'single-statement RETURNING path')
+  }).tags(['@not-pg'])
 
   test('MySQL: a predicate that changes between select and write diverges', async ({ assert }) => {
     const db = await createDatabase()
@@ -849,7 +848,7 @@ test.group('Builder receipts', (group) => {
     assert.equal((caught as errors.BulkReceiptDivergedException).actual, 0)
     await trx.rollback()
     assert.lengthOf(await db.from('users').whereNull('deleted_at'), 2)
-  }).skip(dbClient !== 'mysql')
+  }).tags(['@mysql'])
 
   test('concurrent writer sees the committed receipt', async ({ assert }) => {
     if (dbClient === 'sqlite')
@@ -940,7 +939,7 @@ test.group('Builder receipts', (group) => {
       persisted.every((row) => String(row.deleted_at) === String(receipt!.deletedAt!.toJSDate()))
     )
   })
-    .skip(dbClient === 'sqlite', 'knex opens one SQLite connection')
+    .tags(['@row-locks'])
     .timeout(20_000)
 
   test('closing receipt transports aborts a blocked writer and releases the blocker lock', async ({
@@ -1028,7 +1027,7 @@ test.group('Builder receipts', (group) => {
     }
     assert.lengthOf(sessions, 0)
   })
-    .skip(dbClient === 'sqlite', 'requires server transports')
+    .tags(['@row-locks'])
     .timeout(20_000)
 
   test('receipt lock cleanup preserves the primary error and runs every cleanup', async ({

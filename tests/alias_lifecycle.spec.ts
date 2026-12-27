@@ -10,7 +10,7 @@
 import { test } from '@japa/runner'
 import { ModelQueryBuilder } from '@adonisjs/lucid/orm'
 import { extendModelQueryBuilder } from '../src/bindings/model_query_builder.ts'
-import { createDatabase, createTables, dbClient } from './helpers.ts'
+import { createDatabase, createTables } from './helpers.ts'
 import { RelationUser } from './helpers/models.ts'
 
 test.group('Punctuation alias lifecycle writes', (group) => {
@@ -33,7 +33,7 @@ test.group('Punctuation alias lifecycle writes', (group) => {
     assert.lengthOf(await RelationUser.onlyTrashed(), 1)
     const originalActive = await RelationUser.query().firstOrFail()
     assert.equal(originalActive.id, active.id)
-  }).skip(dbClient !== 'sqlite', 'SQLite alternate-table regression')
+  }).tags(['@sqlite'])
 
   test('receipt writes select and change only the aliased row in a caller transaction', async ({
     assert,
