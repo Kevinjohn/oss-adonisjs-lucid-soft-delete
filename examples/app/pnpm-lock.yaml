@@ -479,12 +479,12 @@ packages:
 
   '@kevinjohn/adonisjs-lucid-soft-delete@file:../..':
     resolution: {directory: ../.., type: directory}
-    engines: {node: '>=24.0.0'}
+    engines: {node: '>=24.11.1'}
     peerDependencies:
       '@adonisjs/assembler': ^8.0.0
       '@adonisjs/core': ^7.0.0
       '@adonisjs/lucid': ^22.0.0
-      luxon: ^3.4.4
+      luxon: ^3.0.0
       typescript: ^5.9.3 || ^6.0.3
     peerDependenciesMeta:
       '@adonisjs/assembler':

@@ -78,5 +78,5 @@
     "extends": "@adonisjs/eslint-config/app"
   },
   "prettier": "@adonisjs/prettier-config",
-  "packageManager": "pnpm@11.23.0"
+  "packageManager": "pnpm@11.29.1"
 }
