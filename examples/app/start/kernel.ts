@@ -29,9 +29,3 @@ server.use([() => import('#middleware/container_bindings_middleware')])
  * requests with a registered route.
  */
 router.use([() => import('@adonisjs/core/bodyparser_middleware')])
-
-/**
- * Named middleware collection must be explicitly assigned to
- * the routes or the routes group.
- */
-export const middleware = router.named({})
