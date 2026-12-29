@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.8 - 2026-12-29
+
+- Remove unused components, types and styles from the example apps. The package API is unchanged.
+
 ## 0.9.7 - 2026-12-27
 
 - Move the guides and generated API reference to Astro Starlight. The documentation build checks
