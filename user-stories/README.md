@@ -4,7 +4,7 @@ Application developer journeys for adding recoverable deletion to Lucid models a
 
 The catalogue records source-reviewed API availability; “Current” does not claim that a runtime journey was tested.
 
-Reviewed source: [`d6d3d62671addff47483e616670e8b66cfb56569`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/d6d3d62671addff47483e616670e8b66cfb56569) (`main`, package v0.9.4). This review carries forward all 28 IDs and paths from the previous source review at `81363c15bfacbeab4c6b8bc30f47f15752871a66`. The catalogue includes 14 package stories and 14 Demo stories. No application journeys were executed for this source review.
+Reviewed source: [`57db4c0679552b9e5cbd907fdd66802acf6bfdf6`](https://github.com/Kevinjohn/oss-adonisjs-lucid-soft-delete/commit/57db4c0679552b9e5cbd907fdd66802acf6bfdf6) (`main`, package v0.9.8). The previous catalogue source pin was `d6d3d62671addff47483e616670e8b66cfb56569`; this refresh carries forward its 28 stories and adds one independent package-maintainer verification action. Package lifecycle code did not change since that review. The test runner now fails when no tests execute or any are skipped or pending; the new operator story records that contract and the floor/latest consumer profiles. See individual check results for execution evidence.
 
 ## Index
 
@@ -27,6 +27,7 @@ Reviewed source: [`d6d3d62671addff47483e616670e8b66cfb56569`](https://github.com
 | [US-DEMO-07 — Purge selected rows from an invalidated recovery group](example-apps/us-demo-07-purge-recovery-group.md)        | Purge selected rows from an invalidated recovery group   | Application code          | Demo     |
 | [US-DEMO-13 — Invalidate a recovery group](example-apps/us-demo-13-invalidate-recovery-group.md)                              | Invalidate a recovery group                              | Application code          | Demo     |
 | [US-DEMO-14 — Grant or revoke starter administrator access](example-apps/us-demo-14-manage-soft-delete-administrators.md)     | Grant or revoke starter administrator access             | Application operator      | Demo     |
+| [US-OPS-01 — Verify the package and installed consumers](operations/us-ops-01-verify-package.md)                              | Run package and consumer verification                    | Package maintainer        | Operator |
 | [US-APP-08 — Detect model support](integration/us-app-08-capability.md)                                                       | Detect model support                                     | Application developer     | Current  |
 | [US-APP-09 — Record the rows a bulk lifecycle write changed](integration/us-app-09-receipts.md)                               | Record the rows a bulk lifecycle write changed           | Application code          | Current  |
 | [US-APP-10 — Load related records in the intended read mode](integration/us-app-10-relations.md)                              | Load related records in the intended read mode           | Application developer     | Current  |
