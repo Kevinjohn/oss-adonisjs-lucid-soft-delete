@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.9 - 2026-12-31
+
+### Changed
+
+- Document how to verify soft deletes in package and consumer test suites.
+
 ## 0.9.8 - 2026-12-29
 
 - Remove unused components, types and styles from the example apps. The package API is unchanged.
