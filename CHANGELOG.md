@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.10 - 2027-01-02
+
+### Changed
+
+- Build and test with patched `minimatch` and `glob` releases. Applications never install them
+  through this package, and its published code is unchanged.
+
 ## 0.9.9 - 2026-12-31
 
 ### Changed
